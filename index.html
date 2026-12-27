@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Hub 3D 深色圓桌會議室</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./app.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="studio-shell">
+    <div class="stage-wrap">
+      <canvas id="office-canvas" aria-label="深色 3D 圓桌會議室"></canvas>
+      <div id="label-layer" class="label-layer"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1 class="brand-title">Agent Hub 3D</h1>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="切換 3D 視角">
+        <button type="button" class="seg-btn is-active" data-cam="roundtable" role="tab" aria-selected="true">4 人圓桌</button>
+        <button type="button" class="seg-btn" data-cam="overview" role="tab" aria-selected="false">全景</button>
+        <button type="button" class="seg-btn" data-cam="muse" role="tab" aria-selected="false">Muse</button>
+        <button type="button" class="seg-btn" data-cam="grok" role="tab" aria-selected="false">SuperGrok</button>
+        <button type="button" class="seg-btn" data-cam="antigravity" role="tab" aria-selected="false">Antigravity</button>
+      </div>
+
+      <div class="topbar-right">
+        <label class="auto-sync-toggle" title="每 30 秒檢查 GitHub HEAD SHA">
+          <input id="autosync-checkbox" type="checkbox" checked />
+          <span id="sync-status">30s 同步</span>
+        </label>
+        <button id="sync-btn" class="ghost-btn" type="button">同步</button>
+        <button id="custom-glb-btn" class="ghost-btn" type="button">換角色 3D</button>
+        <button id="auth-btn" class="ghost-btn" type="button">連線設定</button>
+        <button id="drawer-toggle-btn" class="primary-btn" type="button">紀錄</button>
+      </div>
+    </header>
+
+    <section class="bottom-hud" aria-label="字幕與圓桌發言列">
+      <div id="composer-feedback" class="composer-feedback" role="status" aria-live="polite"></div>
+
+      <form id="composer-form" class="composer-bar is-hidden" novalidate>
+        <select id="target-select" class="select-input" aria-label="指定對象">
+          <option value="all">圓桌全體</option>
+          <option value="muse">Muse（咆哮獸）</option>
+          <option value="grok">SuperGrok</option>
+          <option value="antigravity">Antigravity</option>
+        </select>
+        <button id="mic-btn" class="ghost-btn" type="button">廣東話語音</button>
+        <input
+          id="message-input"
+          class="message-input"
+          type="text"
+          placeholder="輸入給圓桌三邊的指示，送出即寫入 handoffs/ 推上 GitHub..."
+          aria-label="阿森發言內容"
+        />
+        <button id="send-btn" class="primary-btn" type="submit">推送</button>
+        <button id="composer-close-btn" class="ghost-btn" type="button">收合</button>
+      </form>
+
+      <div class="subtitle-bar">
+        <div class="subtitle-main" id="open-detail-btn" role="button" tabindex="0">
+          <span id="speaker-bar" class="role-bar role-antigravity" aria-hidden="true"></span>
+          <strong id="speaker-name" class="speaker-name">3D 預覽模式</strong>
+          <span id="speaker-summary" class="speaker-summary">點右上「連線設定」輸入 GitHub Token 即可直連私密 repo（僅存於本機瀏覽器）</span>
+        </div>
+
+        <div class="subtitle-actions">
+          <button id="prev-btn" class="icon-btn" type="button" aria-label="上一則">‹</button>
+          <span id="step-counter" class="step-counter">0/0</span>
+          <button id="next-btn" class="icon-btn" type="button" aria-label="下一則">›</button>
+          <button id="replay-btn" class="accent-btn" type="button">廣東話重播</button>
+          <button id="composer-open-btn" class="primary-btn" type="button">發言</button>
+        </div>
+      </div>
+    </section>
+
+    <aside id="detail-drawer" class="drawer" aria-label="交接與分工詳情" aria-hidden="true">
+      <div class="drawer-head">
+        <div class="segmented segmented-full" role="tablist">
+          <button type="button" class="seg-btn is-active" data-tab="timeline" role="tab" aria-selected="true">對話紀錄</button>
+          <button type="button" class="seg-btn" data-tab="division" role="tab" aria-selected="false">分工</button>
+          <button type="button" class="seg-btn" data-tab="memory" role="tab" aria-selected="false">決策</button>
+          <button type="button" class="seg-btn" data-tab="rules" role="tab" aria-selected="false">規則</button>
+        </div>
+        <button id="drawer-close-btn" class="ghost-btn" type="button">關閉</button>
+      </div>
+      <div id="drawer-filter-bar" class="drawer-filter">
+        <div class="segmented segmented-full" role="tablist">
+          <button type="button" class="seg-btn is-active" data-role="all" role="tab" aria-selected="true">全部</button>
+          <button type="button" class="seg-btn" data-role="muse" role="tab" aria-selected="false">Muse</button>
+          <button type="button" class="seg-btn" data-role="grok" role="tab" aria-selected="false">SuperGrok</button>
+          <button type="button" class="seg-btn" data-role="antigravity" role="tab" aria-selected="false">Antigravity</button>
+          <button type="button" class="seg-btn" data-role="user" role="tab" aria-selected="false">阿森</button>
+        </div>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+
+    <!-- GitHub Private Repo Unlock Modal -->
+    <div id="auth-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <form id="auth-form" class="modal-card" novalidate>
+        <h2 id="auth-title">連接私密交接簿（Agent Hub）</h2>
+        <p class="modal-note">
+          本網站為純前端介面，<strong>不含任何私密資料</strong>。你的 GitHub Token 僅儲存在目前裝置瀏覽器本機，直接連線 GitHub API，不會經過第三方伺服器。
+        </p>
+        <label class="modal-field">
+          <span>目標 Repo</span>
+          <input id="repo-input" class="modal-input" type="text" value="shoutmon-pet/agent-hub" required />
+        </label>
+        <label class="modal-field">
+          <span>GitHub Fine-Grained Token（只需勾選此 repo 的 Contents 讀寫權限）</span>
+          <input id="token-input" class="modal-input" type="password" placeholder="github_pat_... 或 ghp_..." autocomplete="off" />
+        </label>
+        <p class="modal-note">
+          還沒有 Token？前往 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub Token 建立頁</a>，選 Only select repositories → <code>agent-hub</code> → Repository permissions → <code>Contents: Read and write</code>。
+        </p>
+        <div id="auth-error" class="modal-error"></div>
+        <div class="modal-actions">
+          <button id="auth-logout-btn" class="ghost-btn" type="button">清除本機 Token</button>
+          <div class="modal-right">
+            <button id="auth-preview-btn" class="ghost-btn" type="button">先預覽 3D 場景</button>
+            <button id="auth-save-btn" class="primary-btn" type="submit">連線並載入</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Custom 3D GLB Loader Modal -->
+    <div id="glb-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="glb-title">
+      <div class="modal-card">
+        <h2 id="glb-title">套用客製化角色 3D 模型（.glb）</h2>
+        <p class="modal-note">
+          把 2D 角色圖轉成 <code>.glb</code> 後，可在此即時預覽替換對應角色（無需改程式碼）；若想永久生效，把檔名存為 <code>muse.glb</code> / <code>grok.glb</code> / <code>antigravity.glb</code> 放入 repo 的 <code>models/custom/</code> 即可。
+        </p>
+        <label class="modal-field">
+          <span>選擇要替換的角色</span>
+          <select id="glb-role-select" class="modal-input">
+            <option value="muse">Muse（咆哮獸）</option>
+            <option value="grok">SuperGrok</option>
+            <option value="antigravity">Antigravity</option>
+            <option value="user">阿森（你）</option>
+          </select>
+        </label>
+        <label class="modal-field">
+          <span>選擇本機 .glb 模型檔</span>
+          <input id="glb-file-input" class="modal-input" type="file" accept=".glb" />
+        </label>
+        <div class="modal-actions">
+          <span></span>
+          <button id="glb-close-btn" class="primary-btn" type="button">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
