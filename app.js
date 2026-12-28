@@ -629,6 +629,4 @@ setInterval(() => {
 renderSpeaker();
 if (state.token) {
   doSync(false);
-} else {
-  openAuthModal();
 }
