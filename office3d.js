@@ -24,28 +24,48 @@ const HEX_STR = {
   user: "#f59e0b",
 };
 
-// Roundtable radius = 1.30m; seated chairs + avatars co-located at r ≈ 1.67m
+// Matches meeting_room_shell.glb (64b5020 + 050ce0a reference layout):
+// 2.4m Dark Walnut Roundtable centered at (-1.35, 0, +0.55), r = 1.20m
+const TABLE_CENTER = new THREE.Vector3(-1.35, 0, 0.55);
+const CHAIR_RING_R = 1.56;
+
+function seatAtAngle(deg) {
+  const rad = (deg * Math.PI) / 180;
+  return {
+    pos: new THREE.Vector3(
+      TABLE_CENTER.x + Math.cos(rad) * CHAIR_RING_R,
+      0,
+      TABLE_CENTER.z + Math.sin(rad) * CHAIR_RING_R
+    ),
+    look: new THREE.Vector3(TABLE_CENTER.x, 0.95, TABLE_CENTER.z),
+  };
+}
+
+// 6 deep-olive-green velvet chairs evenly spaced around Table_Round;
+// 4 agents sit on the 4 best-framed angles facing the reference camera.
+const CHAIR_ANGLES = [22, 82, 142, 202, 262, 322];
 const SEATS = {
-  muse: { pos: new THREE.Vector3(-1.18, 0, -1.18), look: new THREE.Vector3(0, 0.95, 0) },
-  grok: { pos: new THREE.Vector3(1.18, 0, -1.18), look: new THREE.Vector3(0, 0.95, 0) },
-  antigravity: { pos: new THREE.Vector3(1.18, 0, 1.18), look: new THREE.Vector3(0, 0.95, 0) },
-  user: { pos: new THREE.Vector3(-1.18, 0, 1.18), look: new THREE.Vector3(0, 0.95, 0) },
+  muse: seatAtAngle(202),         // back-left facing table & camera
+  grok: seatAtAngle(262),         // back-center-left facing forward
+  antigravity: seatAtAngle(322),  // back-right facing table
+  user: seatAtAngle(82),          // front-center boss seat facing data wall
 };
 
-// Individual department desk chairs (co-located with chairDesk.glb)
+// Secondary department workstations tucked neatly away from reference sightline
 const DESK_SEATS = {
-  muse: { pos: new THREE.Vector3(-4.22, 0, -1.35), look: new THREE.Vector3(-5.2, 0.95, -1.35) },
-  grok: { pos: new THREE.Vector3(0.0, 0, -3.68), look: new THREE.Vector3(0.0, 0.95, -4.75) },
-  antigravity: { pos: new THREE.Vector3(4.22, 0, -1.35), look: new THREE.Vector3(5.2, 0.95, -1.35) },
-  user: { pos: new THREE.Vector3(-1.18, 0, 1.18), look: new THREE.Vector3(0, 0.95, 0) },
+  muse: { pos: new THREE.Vector3(-4.72, 0, -2.55), look: new THREE.Vector3(-5.55, 0.95, -2.55) },
+  grok: { pos: new THREE.Vector3(-2.85, 0, -3.55), look: new THREE.Vector3(-2.85, 0.95, -4.65) },
+  antigravity: { pos: new THREE.Vector3(4.25, 0, -2.85), look: new THREE.Vector3(5.35, 0.95, -2.85) },
+  user: seatAtAngle(82),
 };
 
 const CAMERAS = {
-  roundtable: { pos: new THREE.Vector3(-2.75, 2.42, 4.35), target: new THREE.Vector3(0.12, 0.88, -0.08) },
-  overview: { pos: new THREE.Vector3(-0.3, 6.4, 8.8), target: new THREE.Vector3(0.0, 0.85, -0.7) },
-  muse: { pos: new THREE.Vector3(-1.7, 2.05, 0.95), target: new THREE.Vector3(-4.65, 0.95, -1.35) },
-  grok: { pos: new THREE.Vector3(1.85, 2.05, -0.95), target: new THREE.Vector3(0.0, 1.05, -4.35) },
-  antigravity: { pos: new THREE.Vector3(1.7, 2.05, 0.95), target: new THREE.Vector3(4.65, 0.95, -1.35) },
+  // Default opening view aligned directly with Asen's 050ce0a reference meeting room image!
+  roundtable: { pos: new THREE.Vector3(-4.15, 2.15, 4.45), target: new THREE.Vector3(0.25, 1.02, -0.65) },
+  overview: { pos: new THREE.Vector3(-5.25, 2.85, 4.65), target: new THREE.Vector3(0.35, 1.05, -0.45) },
+  muse: { pos: new THREE.Vector3(-2.45, 1.95, -0.65), target: new THREE.Vector3(-4.95, 1.05, -2.55) },
+  grok: { pos: new THREE.Vector3(-0.65, 2.05, -1.35), target: new THREE.Vector3(-2.85, 1.45, -4.55) },
+  antigravity: { pos: new THREE.Vector3(1.85, 1.95, -0.95), target: new THREE.Vector3(4.65, 1.05, -2.85) },
 };
 
 function fitAndGround(obj, targetHeight, x = 0, y = 0, z = 0, rotY = 0) {
@@ -71,6 +91,28 @@ function fitAndGround(obj, targetHeight, x = 0, y = 0, z = 0, rotY = 0) {
   return wrap;
 }
 
+function restyleOliveVelvetChair(root) {
+  root.traverse((c) => {
+    if (!c.isMesh || !c.material) return;
+    const m = c.material.clone();
+    const name = (m.name || "").toLowerCase();
+    if (name.includes("fabric") || name.includes("sheen")) {
+      m.color.setHex(0x2d3b32); // deep olive-green velvet (050ce0a)
+      m.roughness = 0.80;
+      m.metalness = 0.02;
+    } else if (name.includes("wood")) {
+      m.color.setHex(0x2b1b12);
+      m.roughness = 0.45;
+    } else if (name.includes("metal")) {
+      m.color.setHex(0x1c2026);
+      m.roughness = 0.30;
+      m.metalness = 0.82;
+    }
+    c.material = m;
+  });
+  return root;
+}
+
 function restyleFurniture(root, palette = {}) {
   root.traverse((c) => {
     if (!c.isMesh || !c.material) return;
@@ -78,24 +120,18 @@ function restyleFurniture(root, palette = {}) {
     const n = (m.name || "").toLowerCase();
     if (n.includes("wood")) {
       m.color.setHex(palette.wood ?? 0x2c1e16);
-      m.roughness = 0.52;
-      m.metalness = 0.08;
+      m.roughness = 0.50;
+      m.metalness = 0.06;
     } else if (n.includes("carpet") || n.includes("fabric")) {
-      m.color.setHex(palette.fabric ?? 0x222938);
-      m.roughness = 0.78;
-      m.metalness = 0.04;
+      m.color.setHex(palette.fabric ?? 0x232933);
+      m.roughness = 0.80;
+      m.metalness = 0.03;
     } else if (n.includes("plant")) {
-      m.color.setHex(palette.plant ?? 0x24543b);
+      m.color.setHex(palette.plant ?? 0x26593d);
       m.roughness = 0.62;
-    } else if (n.includes("glass")) {
-      m.color.setHex(0x93c5fd);
-      m.transparent = true;
-      m.opacity = 0.32;
-      m.roughness = 0.1;
-      m.metalness = 0.2;
     } else if (n.includes("metal")) {
-      m.color.setHex(palette.metal ?? 0x1e2430);
-      m.roughness = 0.34;
+      m.color.setHex(palette.metal ?? 0x1b212c);
+      m.roughness = 0.32;
       m.metalness = 0.78;
     }
     c.material = m;
@@ -125,101 +161,128 @@ function styleDarkXbot(root, accentHex) {
   });
 }
 
-function makeWoodFloorTexture() {
+function makeDataPanelTexture(kind, hub) {
   const c = document.createElement("canvas");
   c.width = 512;
-  c.height = 512;
+  c.height = 300;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#181311";
-  ctx.fillRect(0, 0, 512, 512);
-  const tones = ["#1e1714", "#231a16", "#1a1412", "#261d18", "#201815"];
-  const rows = 8;
-  const cols = 4;
-  const rh = 512 / rows;
-  const cw = 512 / cols;
-  for (let r = 0; r < rows; r++) {
-    const offset = (r % 2) * (cw * 0.5);
-    for (let k = -1; k <= cols; k++) {
-      const x = k * cw + offset;
-      const y = r * rh;
-      ctx.fillStyle = tones[(r * 3 + k + 5) % tones.length];
-      ctx.fillRect(x + 1, y + 1, cw - 2, rh - 2);
-      ctx.fillStyle = "rgba(255, 215, 175, 0.025)";
-      ctx.fillRect(x + 2, y + 3, cw - 4, 2);
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(7, 6);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
-function makeMonitorTexture(role, variant = 0) {
-  const c = document.createElement("canvas");
-  c.width = 320;
-  c.height = 200;
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "#0a0f18";
-  ctx.fillRect(0, 0, 320, 200);
-  const accent = HEX_STR[role] || "#10b981";
-  ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, 320, 5);
+  // Cold-blue executive command display aesthetic (050ce0a)
+  const bg = ctx.createLinearGradient(0, 0, 0, 300);
+  bg.addColorStop(0, "#07142b");
+  bg.addColorStop(1, "#0b2247");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 300);
 
-  if (role === "muse") {
-    // Video timeline & Shorts preview waveform
-    ctx.fillStyle = "#161f2e";
-    ctx.fillRect(14, 18, 92, 112);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, 26, 72, 96);
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillText("EP11 · 9:16 QC", 120, 34);
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i % 2 === 0 ? accent : "#334155";
-      ctx.fillRect(120, 48 + i * 20, 175 - i * 22, 11);
-    }
-    for (let x = 16; x < 300; x += 6) {
-      const h = 10 + Math.abs(Math.sin(x * 0.15 + variant)) * 26;
-      ctx.fillStyle = accent;
-      ctx.fillRect(x, 176 - h, 3, h);
-    }
-  } else if (role === "grok") {
-    // Real-time trend chart & analytical nodes
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "bold 12px sans-serif";
-    ctx.fillText("SUPERGROK · SIGNAL RADAR", 16, 26);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "rgba(96, 165, 250, 0.22)";
+  ctx.lineWidth = 1;
+  for (let y = 52; y < 280; y += 38) {
     ctx.beginPath();
-    for (let x = 16; x <= 296; x += 14) {
-      const y = 115 - Math.sin(x * 0.045 + variant * 1.4) * 32 - (x - 16) * 0.12;
-      if (x === 16) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
+    ctx.moveTo(24, y);
+    ctx.lineTo(488, y);
     ctx.stroke();
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = "rgba(59,130,246,0.28)";
-      ctx.fillRect(18 + i * 58, 142, 46, 40);
-    }
-  } else {
-    // Antigravity: Local code & 3D wireframe viewport
-    ctx.fillStyle = "#10b981";
-    ctx.font = "bold 11px monospace";
-    ctx.fillText("ANTIGRAVITY // RTX 5060 OPTIX", 14, 24);
-    const widths = [180, 140, 210, 120, 195, 160, 130];
-    widths.forEach((w, idx) => {
-      ctx.fillStyle = idx % 3 === 0 ? "#10b981" : "#475569";
-      ctx.fillRect(16 + (idx % 2) * 14, 40 + idx * 18, w, 7);
+  }
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(0, 0, 512, 5);
+  ctx.fillStyle = "#e0f2fe";
+  ctx.font = "bold 20px sans-serif";
+
+  if (kind === "line") {
+    ctx.fillText("RETENTION & GROWTH · 折線圖", 24, 38);
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    const pts = [235, 200, 212, 165, 178, 128, 142, 92, 108, 72];
+    pts.forEach((py, i) => {
+      const px = 34 + i * 49;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
     });
-    ctx.strokeStyle = "rgba(16,185,129,0.7)";
-    ctx.strokeRect(222, 46, 80, 80);
-    ctx.beginPath();
-    ctx.arc(262, 86, 28, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = "#7dd3fc";
+    pts.forEach((py, i) => {
+      ctx.beginPath();
+      ctx.arc(34 + i * 49, py, 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (kind === "bar") {
+    ctx.fillText("AGENT HANDOFFS · 柱狀圖", 24, 38);
+    const bars = [
+      { label: "Muse", h: 170, col: "#e05a3f" },
+      { label: "SuperGrok", h: 142, col: "#3b82f6" },
+      { label: "Antigravity", h: 192, col: "#10b981" },
+      { label: "Asen", h: 118, col: "#f59e0b" },
+    ];
+    bars.forEach((b, i) => {
+      const bx = 56 + i * 108;
+      ctx.fillStyle = b.col;
+      ctx.fillRect(bx, 248 - b.h, 66, b.h);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillText(b.label, bx + 4, 274);
+    });
+  } else if (kind === "donut") {
+    ctx.fillText("DIVISION BALANCE · 圓環圖", 24, 38);
+    const cx = 175;
+    const cy = 174;
+    const r = 78;
+    const slices = [
+      { frac: 0.34, col: "#3b82f6", label: "SuperGrok 研究/查核" },
+      { frac: 0.33, col: "#10b981", label: "Antigravity 實作/3D" },
+      { frac: 0.33, col: "#e05a3f", label: "Muse 導演/QC/語音" },
+    ];
+    let ang = -Math.PI / 2;
+    slices.forEach((s, i) => {
+      const end = ang + s.frac * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, ang, end);
+      ctx.lineWidth = 26;
+      ctx.strokeStyle = s.col;
+      ctx.stroke();
+      ang = end;
+      ctx.fillStyle = s.col;
+      ctx.fillRect(292, 118 + i * 44, 16, 16);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "15px sans-serif";
+      ctx.fillText(s.label, 316, 132 + i * 44);
+    });
+    const totalMsgs = hub?.messages?.length ?? 29;
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText(String(totalMsgs), cx - 18, cy + 10);
+  } else {
+    ctx.fillText("GLOBAL SYNC · 世界地圖", 24, 38);
+    // Stylized glowing continent silhouettes + Hong Kong node
+    ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+    const blobs = [
+      [115, 130, 56, 36],
+      [155, 208, 30, 42],
+      [258, 122, 48, 30],
+      [272, 184, 38, 46],
+      [352, 134, 72, 44],
+      [408, 224, 34, 24],
+    ];
+    blobs.forEach(([x, y, rx, ry]) => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(386, 152, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(386, 152, 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e0f2fe";
+    ctx.font = "14px sans-serif";
+    const latest = hub?.messages?.length ? `已同步 ${hub.messages.length} 則交接` : "Hong Kong · Agent Hub Sync";
+    ctx.fillText(`HK NODE · ${latest}`, 24, 276);
   }
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -231,42 +294,40 @@ function makeSkylineTexture() {
   c.height = 512;
   const ctx = c.getContext("2d");
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, "#050811");
-  grad.addColorStop(0.55, "#0b1326");
-  grad.addColorStop(0.85, "#152238");
-  grad.addColorStop(1, "#090e18");
+  grad.addColorStop(0, "#040710");
+  grad.addColorStop(0.55, "#0a1529");
+  grad.addColorStop(0.85, "#152540");
+  grad.addColorStop(1, "#080d17");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 512);
 
-  // Distant harbour horizon glow
-  const glow = ctx.createRadialGradient(512, 410, 20, 512, 410, 460);
-  glow.addColorStop(0, "rgba(56, 189, 248, 0.20)");
-  glow.addColorStop(0.5, "rgba(245, 158, 11, 0.10)");
+  const glow = ctx.createRadialGradient(512, 410, 20, 512, 410, 480);
+  glow.addColorStop(0, "rgba(56, 189, 248, 0.24)");
+  glow.addColorStop(0.5, "rgba(245, 158, 11, 0.12)");
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 1024, 512);
 
-  // High-rise towers with lit window grids
   const winColors = ["#fde68a", "#93c5fd", "#fed7aa", "#6ee7b7", "#fca5a5"];
-  let x = 10;
-  let seed = 17;
+  let x = 8;
+  let seed = 29;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  while (x < 1010) {
-    const bw = Math.floor(28 + rand() * 48);
-    const bh = Math.floor(130 + rand() * 260);
-    const by = 455 - bh;
-    ctx.fillStyle = "#0a101d";
+  while (x < 1012) {
+    const bw = Math.floor(26 + rand() * 48);
+    const bh = Math.floor(140 + rand() * 270);
+    const by = 460 - bh;
+    ctx.fillStyle = "#090f1b";
     ctx.fillRect(x, by, bw, bh);
-    ctx.fillStyle = "rgba(148, 163, 184, 0.15)";
+    ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
     ctx.fillRect(x, by, bw, 2);
-    for (let wy = by + 10; wy < 445; wy += 9) {
+    for (let wy = by + 10; wy < 450; wy += 9) {
       for (let wx = x + 5; wx < x + bw - 6; wx += 7) {
-        if (rand() > 0.42) {
+        if (rand() > 0.38) {
           ctx.fillStyle = winColors[Math.floor(rand() * winColors.length)];
-          ctx.globalAlpha = 0.35 + rand() * 0.55;
+          ctx.globalAlpha = 0.38 + rand() * 0.55;
           ctx.fillRect(wx, wy, 4, 5);
         }
       }
@@ -290,12 +351,13 @@ export class Office3D {
     this.reactionStartTime = 0;
     this.avatars = {};
     this.mixers = new Map();
+    this.dataPanels = {};
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x070a10);
-    this.scene.fog = new THREE.FogExp2(0x070a10, 0.018);
+    this.scene.background = new THREE.Color(0x06090f);
+    this.scene.fog = new THREE.FogExp2(0x06090f, 0.015);
 
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 90);
+    this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 90);
     this.camera.position.copy(CAMERAS.roundtable.pos);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -303,19 +365,19 @@ export class Office3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.15;
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
-    this.scene.environmentIntensity = 0.48;
+    this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.maxPolarAngle = Math.PI / 2.04;
-    this.controls.minDistance = 2.1;
-    this.controls.maxDistance = 14.5;
+    this.controls.minDistance = 2.0;
+    this.controls.maxDistance = 12.5;
     this.controls.target.copy(CAMERAS.roundtable.target);
 
     this.camGoalPos = null;
@@ -331,7 +393,7 @@ export class Office3D {
     this.loader = new GLTFLoader();
     this.clock = new THREE.Clock();
 
-    this._buildArchitecturalOffice();
+    this._buildLightingAndBackdrop();
     this._buildLabels();
     this._bindEvents();
     this._loadOfficeAssets();
@@ -340,338 +402,116 @@ export class Office3D {
     this._animate();
   }
 
-  _buildArchitecturalOffice() {
-    // Balanced warm interior + cool night-window lighting
-    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x141010, 0.52));
+  _buildLightingAndBackdrop() {
+    // Low-key warm cove + cool blue screen/skyline contrast (050ce0a)
+    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x161210, 0.48));
 
-    const chandelierSpot = new THREE.SpotLight(0xffe0b5, 42, 22, Math.PI / 2.9, 0.65, 1.3);
-    chandelierSpot.position.set(0, 5.2, 0.4);
-    chandelierSpot.castShadow = true;
-    chandelierSpot.shadow.mapSize.set(2048, 2048);
-    chandelierSpot.shadow.bias = -0.0003;
-    this.scene.add(chandelierSpot);
+    const tableSpot = new THREE.SpotLight(0xffdfb0, 38, 18, Math.PI / 2.8, 0.65, 1.25);
+    tableSpot.position.set(TABLE_CENTER.x, 3.05, TABLE_CENTER.z + 0.15);
+    tableSpot.target.position.set(TABLE_CENTER.x, 0.72, TABLE_CENTER.z);
+    tableSpot.castShadow = true;
+    tableSpot.shadow.mapSize.set(2048, 2048);
+    tableSpot.shadow.bias = -0.0003;
+    this.scene.add(tableSpot);
+    this.scene.add(tableSpot.target);
 
-    const windowMoonLight = new THREE.DirectionalLight(0x60a5fa, 0.95);
-    windowMoonLight.position.set(8.0, 4.2, 1.0);
-    this.scene.add(windowMoonLight);
+    const dataBlueLight = new THREE.PointLight(0x3b82f6, 7.5, 10, 1.4);
+    dataBlueLight.position.set(-2.85, 2.0, -3.5);
+    this.scene.add(dataBlueLight);
 
-    const libraryWarmFill = new THREE.PointLight(0xffb36b, 6.5, 11, 1.5);
-    libraryWarmFill.position.set(-5.2, 2.6, -1.2);
-    this.scene.add(libraryWarmFill);
+    const bookcaseWarmLight = new THREE.PointLight(0xffb56b, 6.2, 8, 1.5);
+    bookcaseWarmLight.position.set(0.85, 2.1, -3.7);
+    this.scene.add(bookcaseWarmLight);
 
-    const commandBlueFill = new THREE.PointLight(0x60a5fa, 5.5, 10, 1.5);
-    commandBlueFill.position.set(0.0, 2.6, -4.2);
-    this.scene.add(commandBlueFill);
+    const loungeWarmLight = new THREE.PointLight(0xffc990, 8.5, 9, 1.4);
+    loungeWarmLight.position.set(3.2, 2.65, 0.9);
+    this.scene.add(loungeWarmLight);
 
-    // 1. Smoked-walnut wide-plank hardwood floor + circular woven conference rug
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(14.6, 12.2),
-      new THREE.MeshStandardMaterial({
-        map: makeWoodFloorTexture(),
-        roughness: 0.62,
-        metalness: 0.08,
-      })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+    const skylineCoolDir = new THREE.DirectionalLight(0x60a5fa, 0.85);
+    skylineCoolDir.position.set(8.5, 3.2, 0.5);
+    this.scene.add(skylineCoolDir);
 
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc89d62, roughness: 0.28, metalness: 0.86 });
-    const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x151a23, roughness: 0.36, metalness: 0.82 });
-    const walnutMat = new THREE.MeshStandardMaterial({ color: 0x3b261b, roughness: 0.40, metalness: 0.08 });
-    const charcoalWallMat = new THREE.MeshStandardMaterial({ color: 0x0e121a, roughness: 0.88 });
-
-    // Layered dark woven circular area rug beneath roundtable
-    const rugOuter = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.88, 2.90, 0.014, 64),
-      new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.92 })
-    );
-    rugOuter.position.y = 0.007;
-    rugOuter.receiveShadow = true;
-    this.scene.add(rugOuter);
-
-    const rugTrim = new THREE.Mesh(new THREE.TorusGeometry(2.87, 0.012, 8, 72), brassMat);
-    rugTrim.rotation.x = Math.PI / 2;
-    rugTrim.position.y = 0.015;
-    this.scene.add(rugTrim);
-
-    // 2. Back Feature Wall (z = -5.7m): Walnut acoustic slats + warm cove + Live Kanban Screen
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(14.6, 4.5, 0.18), charcoalWallMat);
-    backWall.position.set(0, 2.25, -5.75);
-    backWall.receiveShadow = true;
-    this.scene.add(backWall);
-
-    const slatMat = new THREE.MeshStandardMaterial({ color: 0x2a1e17, roughness: 0.60, metalness: 0.06 });
-    for (let i = -30; i <= 30; i++) {
-      // Leave clean dark slate center bay (-11..11) for SuperGrok's command screen
-      if (Math.abs(i) < 10) continue;
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.10, 4.3, 0.07), slatMat);
-      slat.position.set(i * 0.22, 2.18, -5.63);
-      slat.castShadow = true;
-      slat.receiveShadow = true;
-      this.scene.add(slat);
-    }
-
-    const coveTop = new THREE.Mesh(
-      new THREE.BoxGeometry(13.8, 0.045, 0.05),
-      new THREE.MeshStandardMaterial({ color: 0xffcf96, emissive: 0xffa94d, emissiveIntensity: 2.2 })
-    );
-    coveTop.position.set(0, 4.22, -5.60);
-    this.scene.add(coveTop);
-
-    // Live Project & Kanban Wall Display behind SuperGrok (z = -5.58)
-    this.boardCanvas = document.createElement("canvas");
-    this.boardCanvas.width = 640;
-    this.boardCanvas.height = 320;
-    this.boardTex = new THREE.CanvasTexture(this.boardCanvas);
-    this.boardTex.colorSpace = THREE.SRGBColorSpace;
-    this.updateBoardStats(null);
-
-    const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(3.55, 1.82, 0.07), darkSteelMat);
-    boardFrame.position.set(0, 2.52, -5.60);
-    this.scene.add(boardFrame);
-
-    const boardScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.40, 1.68),
-      new THREE.MeshBasicMaterial({ map: this.boardTex })
-    );
-    boardScreen.position.set(0, 2.52, -5.555);
-    this.scene.add(boardScreen);
-
-    // 3. Left Creative & Library Wall (x = -7.2m)
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.5, 12.2), charcoalWallMat);
-    leftWall.position.set(-7.2, 2.25, 0);
-    leftWall.receiveShadow = true;
-    this.scene.add(leftWall);
-
-    const leftWainscot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.15, 11.8), walnutMat);
-    leftWainscot.position.set(-7.08, 0.58, 0);
-    this.scene.add(leftWainscot);
-
-    // Wall-mounted 9:16 Vertical Shorts Preview Display in Muse's editing zone
-    const shortsFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.48, 0.86), darkSteelMat);
-    shortsFrame.position.set(-7.07, 2.35, -1.35);
-    this.scene.add(shortsFrame);
-    const shortsScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.78, 1.38),
-      new THREE.MeshBasicMaterial({ map: makeMonitorTexture("muse", 1.2) })
-    );
-    shortsScreen.rotation.y = Math.PI / 2;
-    shortsScreen.position.set(-7.03, 2.35, -1.35);
-    this.scene.add(shortsScreen);
-
-    // Acoustic studio panels on left wall
-    const panelMat = new THREE.MeshStandardMaterial({ color: 0x1c2331, roughness: 0.9 });
-    for (const pz of [-3.3, 0.6, 1.55]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.72), panelMat);
-      p.position.set(-7.08, 2.35, pz);
-      this.scene.add(p);
-    }
-
-    // 4. Right Floor-to-Ceiling Panoramic Night Skyline Window Wall (x = +7.2m)
-    const skyBackdrop = new THREE.Mesh(
-      new THREE.PlaneGeometry(15.5, 7.2),
+    // Night skyline backdrop & 3D parallax skyscraper silhouettes outside right floor-to-ceiling windows
+    const skyPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(14.5, 6.2),
       new THREE.MeshBasicMaterial({ map: makeSkylineTexture() })
     );
-    skyBackdrop.rotation.y = -Math.PI / 2;
-    skyBackdrop.position.set(10.2, 2.5, 0);
-    this.scene.add(skyBackdrop);
+    skyPlane.rotation.y = -Math.PI / 2;
+    skyPlane.position.set(9.4, 1.85, 0);
+    this.scene.add(skyPlane);
 
-    // 3D parallax skyscraper silhouettes outside the window
     const towerMat = new THREE.MeshStandardMaterial({
-      color: 0x0b1220,
-      emissive: 0x111c33,
-      emissiveIntensity: 0.45,
+      color: 0x09101c,
+      emissive: 0x10203a,
+      emissiveIntensity: 0.48,
       roughness: 0.5,
     });
-    const towers = [
-      [8.6, -4.2, 1.1, 4.8],
-      [9.1, -2.1, 1.3, 5.8],
-      [8.7, 0.2, 1.0, 4.3],
-      [9.3, 2.3, 1.4, 6.2],
-      [8.8, 4.3, 1.1, 5.0],
-    ];
-    for (const [tx, tz, tw, th] of towers) {
-      const tMesh = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerMat);
-      tMesh.position.set(tx, th / 2 - 0.8, tz);
-      this.scene.add(tMesh);
+    for (const [tx, tz, tw, th] of [
+      [7.7, -3.9, 1.0, 4.6],
+      [8.2, -1.7, 1.2, 5.4],
+      [7.8, 0.5, 0.95, 4.1],
+      [8.4, 2.5, 1.3, 5.9],
+      [7.9, 4.3, 1.05, 4.8],
+    ]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), towerMat);
+      m.position.set(tx, th / 2 - 0.8, tz);
+      this.scene.add(m);
     }
 
-    // Black-steel floor-to-ceiling window mullions & subtle tinted glass
-    for (let z = -5.6; z <= 5.6; z += 2.24) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4.5, 0.10), darkSteelMat);
-      mullion.position.set(7.15, 2.25, z);
-      this.scene.add(mullion);
-    }
-    for (const ty of [0.08, 1.45, 4.42]) {
-      const transom = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 12.0), darkSteelMat);
-      transom.position.set(7.15, ty, 0);
-      this.scene.add(transom);
-    }
-    const windowGlass = new THREE.Mesh(
-      new THREE.PlaneGeometry(11.8, 4.4),
+    // Subtle tinted window glass pane sitting inside right mullions (x = +5.95)
+    const winGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.8, 3.2),
       new THREE.MeshStandardMaterial({
         color: 0x7dd3fc,
         transparent: true,
-        opacity: 0.09,
+        opacity: 0.08,
         roughness: 0.08,
-        metalness: 0.3,
+        metalness: 0.25,
       })
     );
-    windowGlass.rotation.y = -Math.PI / 2;
-    windowGlass.position.set(7.12, 2.25, 0);
-    this.scene.add(windowGlass);
+    winGlass.rotation.y = -Math.PI / 2;
+    winGlass.position.set(5.96, 1.6, 0);
+    this.scene.add(winGlass);
 
-    // 5. Ceiling Acoustic Beams & Suspended Double-Ring Brass Chandelier over Roundtable
-    for (const cz of [-4.4, -1.5, 1.5, 4.4]) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.18, 0.24), darkSteelMat);
-      beam.position.set(0, 4.42, cz);
-      this.scene.add(beam);
+    // 2x2 Four-Screen Cold-Blue Data Wall inside Blender DataWall_Back bezel (x=-2.85, y=1.78, z=-4.76)
+    const specs = [
+      { key: "line", ox: -0.78, oy: 0.45 },
+      { key: "bar", ox: 0.78, oy: 0.45 },
+      { key: "donut", ox: -0.78, oy: -0.45 },
+      { key: "map", ox: 0.78, oy: -0.45 },
+    ];
+    for (const sp of specs) {
+      const tex = makeDataPanelTexture(sp.key, null);
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.50, 0.86),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      panel.position.set(-2.85 + sp.ox, 1.78 + sp.oy, -4.745);
+      this.scene.add(panel);
+      this.dataPanels[sp.key] = panel;
     }
 
-    const haloGroup = new THREE.Group();
-    const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.028, 12, 72), brassMat);
-    outerHalo.rotation.x = Math.PI / 2;
-    haloGroup.add(outerHalo);
-
-    const innerGlowHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(1.34, 0.018, 10, 72),
-      new THREE.MeshStandardMaterial({ color: 0xffe4b8, emissive: 0xffb86b, emissiveIntensity: 2.6 })
-    );
-    innerGlowHalo.rotation.x = Math.PI / 2;
-    innerGlowHalo.position.y = -0.018;
-    haloGroup.add(innerGlowHalo);
-
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.35, 8), darkSteelMat);
-      cable.position.set(Math.cos(a) * 1.36, 0.68, Math.sin(a) * 1.36);
-      haloGroup.add(cable);
-    }
-    haloGroup.position.set(0, 3.08, 0);
-    this.scene.add(haloGroup);
-
-    // 6. Central Executive Walnut & Brass Roundtable (r = 1.30m, height = 0.75m)
-    const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.74, 0.05, 48), darkSteelMat);
-    basePlate.position.y = 0.025;
-    basePlate.receiveShadow = true;
-    this.scene.add(basePlate);
-
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.26, 0.72, 36), darkSteelMat);
-    stem.position.y = 0.38;
-    stem.castShadow = true;
-    this.scene.add(stem);
-
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.30, 1.26, 0.068, 64), walnutMat);
-    top.position.y = 0.75;
-    top.castShadow = true;
-    top.receiveShadow = true;
-    this.scene.add(top);
-
-    const brassTrim = new THREE.Mesh(new THREE.TorusGeometry(1.288, 0.014, 10, 72), brassMat);
-    brassTrim.rotation.x = Math.PI / 2;
-    brassTrim.position.y = 0.752;
-    this.scene.add(brassTrim);
-
-    // Central AI Speakerphone Hub + Dynamic Active-Speaker Halo Ring
-    const hubPuck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.035, 36), darkSteelMat);
-    hubPuck.position.y = 0.798;
-    this.scene.add(hubPuck);
-
+    // Dynamic speaker halo ring on Table_Round center control panel
     this.tableRingMat = new THREE.MeshStandardMaterial({
       color: COLORS.antigravity,
       emissive: COLORS.antigravity,
-      emissiveIntensity: 1.6,
+      emissiveIntensity: 1.7,
       roughness: 0.25,
     });
-    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 10, 48), this.tableRingMat);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 10, 48), this.tableRingMat);
     innerRing.rotation.x = Math.PI / 2;
-    innerRing.position.y = 0.792;
+    innerRing.position.set(TABLE_CENTER.x, 0.758, TABLE_CENTER.z);
     this.scene.add(innerRing);
-
-    // Executive tabletop folios / glowing tablets at each seat
-    const seatFolios = [
-      { role: "muse", x: -0.68, z: -0.68, rotY: Math.PI / 4 },
-      { role: "grok", x: 0.68, z: -0.68, rotY: -Math.PI / 4 },
-      { role: "user", x: -0.68, z: 0.68, rotY: (3 * Math.PI) / 4 },
-    ];
-    for (const f of seatFolios) {
-      const pad = new THREE.Group();
-      const folio = new THREE.Mesh(
-        new THREE.BoxGeometry(0.34, 0.012, 0.24),
-        new THREE.MeshStandardMaterial({ color: 0x151922, roughness: 0.6 })
-      );
-      pad.add(folio);
-      const tablet = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.26, 0.17),
-        new THREE.MeshBasicMaterial({ map: makeMonitorTexture(f.role, 0.5) })
-      );
-      tablet.rotation.x = -Math.PI / 2;
-      tablet.position.y = 0.008;
-      pad.add(tablet);
-      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.16, 10), brassMat);
-      pen.rotation.z = Math.PI / 2;
-      pen.position.set(0, 0.012, 0.14);
-      pad.add(pen);
-      pad.position.set(f.x, 0.79, f.z);
-      pad.rotation.y = f.rotY;
-      this.scene.add(pad);
-    }
   }
 
   updateBoardStats(hub) {
-    if (!this.boardCanvas) return;
-    const ctx = this.boardCanvas.getContext("2d");
-    ctx.fillStyle = "#0b101b";
-    ctx.fillRect(0, 0, 640, 320);
-
-    ctx.fillStyle = "#10b981";
-    ctx.fillRect(0, 0, 640, 6);
-
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 22px sans-serif";
-    ctx.fillText("AGENT HUB · 三方協作戰情板", 24, 42);
-
-    const msgCount = hub?.messages?.length ?? 22;
-    const memCount = hub?.memories?.length ?? 3;
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "15px sans-serif";
-    ctx.fillText(`GitHub 同步紀錄：${msgCount} 則交接 · ${memCount} 份共同記憶 · 5 條準確性鐵則啟用中`, 24, 70);
-
-    const cards = [
-      { title: "Muse（咆哮獸）", col: "#e05a3f", desc: "創意導演 · Helio 語音 · 上架 QC" },
-      { title: "SuperGrok", col: "#3b82f6", desc: "情報雷達 · 邏輯思辨 · 趨勢覆核" },
-      { title: "Antigravity", col: "#10b981", desc: "本機 3D 辦公室 · RTX 5060 工程中樞" },
-    ];
-    cards.forEach((c, i) => {
-      const cx = 24 + i * 202;
-      ctx.fillStyle = "#151d2e";
-      ctx.fillRect(cx, 94, 188, 108);
-      ctx.fillStyle = c.col;
-      ctx.fillRect(cx, 94, 4, 108);
-      ctx.fillStyle = "#f1f5f9";
-      ctx.font = "bold 16px sans-serif";
-      ctx.fillText(c.title, cx + 14, 124);
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = "13px sans-serif";
-      ctx.fillText(c.desc.slice(0, 11), cx + 14, 152);
-      ctx.fillText(c.desc.slice(12), cx + 14, 174);
-    });
-
-    const latest = hub?.messages?.[hub.messages.length - 1];
-    const headline = latest ? `${latest.sender_label}：${(latest.summary || latest.title || "").slice(0, 34)}` : "待命中 · 每 30 秒自動同步 shoutmon-pet/agent-hub";
-    ctx.fillStyle = "#111827";
-    ctx.fillRect(24, 222, 592, 72);
-    ctx.strokeStyle = "rgba(148,163,184,0.25)";
-    ctx.strokeRect(24, 222, 592, 72);
-    ctx.fillStyle = "#f59e0b";
-    ctx.font = "bold 14px sans-serif";
-    ctx.fillText("最新圓桌動態", 40, 248);
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "15px sans-serif";
-    ctx.fillText(headline, 40, 276);
-
-    if (this.boardTex) this.boardTex.needsUpdate = true;
+    for (const key of ["donut", "map"]) {
+      const mesh = this.dataPanels[key];
+      if (!mesh) continue;
+      if (mesh.material.map) mesh.material.map.dispose();
+      mesh.material.map = makeDataPanelTexture(key, hub);
+      mesh.material.needsUpdate = true;
+    }
   }
 
   _loadGLB(url) {
@@ -688,6 +528,7 @@ export class Office3D {
 
   async _loadOfficeAssets() {
     const [
+      roomGltf,
       xbotGltf,
       chairGltf,
       mugGltf,
@@ -695,16 +536,11 @@ export class Office3D {
       deskChairGltf,
       screenGltf,
       kbGltf,
-      mouseGltf,
       laptopGltf,
-      bookcaseGltf,
-      booksGltf,
-      sofaGltf,
-      armchairGltf,
-      coffeeTableGltf,
       plantTallGltf,
       plantSmallGltf,
     ] = await Promise.all([
+      this._loadWithFallback("./models/hq/meeting_room_shell.glb", "./models/meeting_room_shell.glb"),
       this._loadWithFallback("./models/hq/Xbot.glb", "./models/Xbot.glb"),
       this._loadWithFallback("./models/hq/SheenChair.glb", "./models/SheenChair.glb"),
       this._loadWithFallback("./models/hq/coffeeMug.glb", "./models/coffeeMug.glb"),
@@ -712,258 +548,127 @@ export class Office3D {
       this._loadGLB("./models/furniture/chairDesk.glb").catch(() => null),
       this._loadGLB("./models/furniture/computerScreen.glb").catch(() => null),
       this._loadGLB("./models/furniture/computerKeyboard.glb").catch(() => null),
-      this._loadGLB("./models/furniture/computerMouse.glb").catch(() => null),
       this._loadGLB("./models/furniture/laptop.glb").catch(() => null),
-      this._loadGLB("./models/furniture/bookcaseOpen.glb").catch(() => null),
-      this._loadGLB("./models/furniture/books.glb").catch(() => null),
-      this._loadGLB("./models/furniture/loungeDesignSofa.glb").catch(() => null),
-      this._loadGLB("./models/furniture/chairModernFrameCushion.glb").catch(() => null),
-      this._loadGLB("./models/furniture/tableCoffeeGlass.glb").catch(() => null),
       this._loadGLB("./models/furniture/pottedPlant.glb").catch(() => null),
       this._loadGLB("./models/furniture/plantSmall1.glb").catch(() => null),
     ]);
 
-    // 1. Roundtable Lived-In Props (Laptop for Antigravity, Espresso Mugs, Centerpiece Plant)
-    if (mugGltf) {
-      this.scene.add(fitAndGround(mugGltf.scene.clone(true), 0.11, -0.46, 0.785, 0.82, 0.4));
-      this.scene.add(fitAndGround(mugGltf.scene.clone(true), 0.11, -0.84, 0.785, -0.44, -1.1));
-    }
-    if (laptopGltf) {
-      // laptop.glb screen opens at -Z, keyboard at +Z -> face Antigravity at (+1.18, +1.18)
-      const agyLap = fitAndGround(
-        restyleFurniture(laptopGltf.scene.clone(true), { metal: 0x222938 }),
-        0.21,
-        0.66,
-        0.785,
-        0.66,
-        0
-      );
-      agyLap.lookAt(SEATS.antigravity.pos.x, 0.785, SEATS.antigravity.pos.z);
-      this.scene.add(agyLap);
-    }
-    if (plantSmallGltf) {
-      this.scene.add(
-        fitAndGround(restyleFurniture(plantSmallGltf.scene.clone(true)), 0.22, 0.0, 0.815, 0.0, 0.3)
-      );
+    // 1. Mount procedural Blender 5.3 architectural meeting room shell (no rescale — exact 1:1 meters!)
+    if (roomGltf) {
+      roomGltf.scene.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = !c.name.includes("Floor") && !c.name.includes("Rug") && !c.name.includes("Ceiling");
+          c.receiveShadow = true;
+        }
+      });
+      this.scene.add(roomGltf.scene);
     }
 
-    // 2. 4 Velvet Roundtable Chairs CO-LOCATED right under each seated character!
+    // 2. 6 Deep Olive-Green Velvet Chairs around the 2.4m Dark Walnut Roundtable (050ce0a)
     if (chairGltf) {
-      for (const seat of Object.values(SEATS)) {
-        const chair = fitAndGround(chairGltf.scene.clone(true), 0.88, seat.pos.x * 1.03, 0, seat.pos.z * 1.03, 0);
-        chair.lookAt(0, 0, 0);
+      for (const deg of CHAIR_ANGLES) {
+        const s = seatAtAngle(deg);
+        const chair = fitAndGround(
+          restyleOliveVelvetChair(chairGltf.scene.clone(true)),
+          0.88,
+          s.pos.x,
+          0,
+          s.pos.z,
+          0
+        );
+        chair.lookAt(TABLE_CENTER.x, 0, TABLE_CENTER.z);
         this.scene.add(chair);
       }
     }
 
-    // 3. Three Personalized AI Department Workstations
+    // 3. Tabletop black coffee mugs & Antigravity laptop
+    if (mugGltf) {
+      for (const [ox, oz] of [[-0.58, -0.32], [0.45, -0.52], [-0.25, 0.72]]) {
+        const mug = fitAndGround(mugGltf.scene.clone(true), 0.105, TABLE_CENTER.x + ox, 0.752, TABLE_CENTER.z + oz, ox);
+        mug.traverse((c) => {
+          if (c.isMesh && c.material) {
+            const m = c.material.clone();
+            m.color.setHex(0x161a22);
+            m.roughness = 0.25;
+            c.material = m;
+          }
+        });
+        this.scene.add(mug);
+      }
+    }
+    if (laptopGltf) {
+      const agyLap = fitAndGround(
+        restyleFurniture(laptopGltf.scene.clone(true), { metal: 0x202736 }),
+        0.20,
+        TABLE_CENTER.x + 0.56,
+        0.752,
+        TABLE_CENTER.z - 0.42,
+        0
+      );
+      agyLap.lookAt(SEATS.antigravity.pos.x, 0.752, SEATS.antigravity.pos.z);
+      this.scene.add(agyLap);
+    }
+
+    // 4. Compact Secondary Agent Workstations (for individual Muse / Grok / Antigravity views)
     if (deskGltf) {
       const stations = [
-        { role: "muse", x: -4.95, z: -1.35, rotY: Math.PI / 2, chairPos: DESK_SEATS.muse.pos, triple: false },
-        { role: "grok", x: 0.0, z: -4.42, rotY: 0, chairPos: DESK_SEATS.grok.pos, triple: true },
-        { role: "antigravity", x: 4.95, z: -1.35, rotY: -Math.PI / 2, chairPos: DESK_SEATS.antigravity.pos, triple: false },
+        { role: "muse", x: -5.42, z: -2.55, rotY: Math.PI / 2, chairPos: DESK_SEATS.muse.pos },
+        { role: "antigravity", x: 5.05, z: -2.85, rotY: -Math.PI / 2, chairPos: DESK_SEATS.antigravity.pos },
       ];
       for (const st of stations) {
         const grp = new THREE.Group();
         const desk = fitAndGround(
-          restyleFurniture(deskGltf.scene.clone(true), { wood: 0x2b1d15, metal: 0x161b24 }),
-          0.76,
+          restyleFurniture(deskGltf.scene.clone(true), { wood: 0x2b1b13, metal: 0x151922 }),
+          0.75,
           0,
           0,
           0,
           0
         );
-        desk.scale.x *= st.triple ? 1.48 : 1.28;
+        desk.scale.x *= 1.15;
         grp.add(desk);
-
-        // Monitors with real glowing role-specific UI CanvasTextures!
-        const monOffsets = st.triple
-          ? [
-              [-0.56, -0.14, 0.24],
-              [0.0, -0.18, 0.0],
-              [0.56, -0.14, -0.24],
-            ]
-          : [
-              [-0.34, -0.15, 0.16],
-              [0.34, -0.15, -0.16],
-            ];
-
-        monOffsets.forEach(([mx, mz, mrot], idx) => {
-          const monGrp = new THREE.Group();
-          if (screenGltf) {
-            monGrp.add(
-              fitAndGround(
-                restyleFurniture(screenGltf.scene.clone(true), { metal: 0x181e29 }),
-                0.46,
-                0,
-                0,
-                0,
-                0
-              )
-            );
-          }
-          const glowPane = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.54, 0.31),
-            new THREE.MeshBasicMaterial({ map: makeMonitorTexture(st.role, idx) })
-          );
-          glowPane.position.set(0, 0.29, 0.045);
-          monGrp.add(glowPane);
-          monGrp.position.set(mx, 0.76, mz);
-          monGrp.rotation.y = mrot;
-          grp.add(monGrp);
-        });
-
-        if (kbGltf) grp.add(fitAndGround(restyleFurniture(kbGltf.scene.clone(true)), 0.038, -0.04, 0.76, 0.15, 0));
-        if (mouseGltf) grp.add(fitAndGround(restyleFurniture(mouseGltf.scene.clone(true)), 0.032, 0.34, 0.76, 0.16, 0));
-        if (plantSmallGltf) {
-          grp.add(fitAndGround(restyleFurniture(plantSmallGltf.scene.clone(true)), 0.22, -0.66, 0.76, -0.18, 0.4));
+        if (screenGltf) {
+          grp.add(fitAndGround(restyleFurniture(screenGltf.scene.clone(true)), 0.42, -0.26, 0.75, -0.14, 0.14));
+          grp.add(fitAndGround(restyleFurniture(screenGltf.scene.clone(true)), 0.42, 0.26, 0.75, -0.14, -0.14));
         }
-        if (mugGltf) {
-          grp.add(fitAndGround(mugGltf.scene.clone(true), 0.10, 0.58, 0.76, 0.14, -0.5));
-        }
-
-        // Antigravity's local RTX 5060 GPU Workstation Tower beside desk
-        if (st.role === "antigravity") {
-          const pc = new THREE.Mesh(
-            new THREE.BoxGeometry(0.24, 0.52, 0.48),
-            new THREE.MeshStandardMaterial({ color: 0x121722, roughness: 0.3, metalness: 0.75 })
-          );
-          pc.position.set(0.76, 0.26, 0.0);
-          pc.castShadow = true;
-          grp.add(pc);
-          const gpuBar = new THREE.Mesh(
-            new THREE.BoxGeometry(0.015, 0.08, 0.34),
-            new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 2.0 })
-          );
-          gpuBar.position.set(0.635, 0.32, 0.0);
-          grp.add(gpuBar);
-        }
-
-        // Role-colored LED desk edge strip
-        const accentBar = new THREE.Mesh(
-          new THREE.BoxGeometry(st.triple ? 1.85 : 1.5, 0.024, 0.024),
-          new THREE.MeshStandardMaterial({
-            color: COLORS[st.role],
-            emissive: COLORS[st.role],
-            emissiveIntensity: 1.3,
-          })
+        if (kbGltf) grp.add(fitAndGround(restyleFurniture(kbGltf.scene.clone(true)), 0.036, 0, 0.75, 0.14, 0));
+        const strip = new THREE.Mesh(
+          new THREE.BoxGeometry(1.3, 0.022, 0.022),
+          new THREE.MeshStandardMaterial({ color: COLORS[st.role], emissive: COLORS[st.role], emissiveIntensity: 1.3 })
         );
-        accentBar.position.set(0, 0.765, -0.36);
-        grp.add(accentBar);
-
+        strip.position.set(0, 0.758, -0.32);
+        grp.add(strip);
         grp.position.set(st.x, 0, st.z);
         grp.rotation.y = st.rotY;
         this.scene.add(grp);
 
-        // Ergonomic desk chair facing the desk
         if (deskChairGltf) {
-          const dChair = fitAndGround(
-            restyleFurniture(deskChairGltf.scene.clone(true), { fabric: 0x1c2434, metal: 0x2a3344 }),
-            0.88,
-            st.chairPos.x,
-            0,
-            st.chairPos.z,
-            0
-          );
-          dChair.lookAt(st.x, 0, st.z);
-          this.scene.add(dChair);
+          const dc = fitAndGround(restyleFurniture(deskChairGltf.scene.clone(true)), 0.86, st.chairPos.x, 0, st.chairPos.z, 0);
+          dc.lookAt(st.x, 0, st.z);
+          this.scene.add(dc);
         }
       }
-    }
-
-    // 4. Stocked Open Bookcases along Left Library Wall (facing +X into room)
-    if (bookcaseGltf) {
-      for (const bz of [-4.15, -2.85, 2.35]) {
-        const bc = fitAndGround(
-          restyleFurniture(bookcaseGltf.scene.clone(true), { wood: 0x2a1d15 }),
-          2.05,
-          -6.72,
-          0,
-          bz,
-          Math.PI / 2
-        );
-        this.scene.add(bc);
-        if (booksGltf) {
-          for (const sy of [0.52, 1.02, 1.50]) {
-            const bk = fitAndGround(
-              restyleFurniture(booksGltf.scene.clone(true), { fabric: 0x3b4963 }),
-              0.24,
-              -6.68,
-              sy,
-              bz + (sy > 1 ? 0.12 : -0.1),
-              Math.PI / 2
-            );
-            this.scene.add(bk);
-          }
-        }
+      // SuperGrok command chair facing the 2x2 data wall
+      if (deskChairGltf) {
+        const gc = fitAndGround(restyleFurniture(deskChairGltf.scene.clone(true)), 0.86, DESK_SEATS.grok.pos.x, 0, DESK_SEATS.grok.pos.z, 0);
+        gc.lookAt(-2.85, 0, -4.65);
+        this.scene.add(gc);
       }
     }
 
-    // 5. Executive Breakout Sofa Lounge (Front-Left) & Window Reading Corner (Front-Right)
-    if (sofaGltf) {
-      const sofa = fitAndGround(
-        restyleFurniture(sofaGltf.scene.clone(true), { fabric: 0x1e2636, metal: 0xc59b62 }),
-        0.82,
-        -4.85,
-        0,
-        3.65,
-        0
-      );
-      sofa.lookAt(-2.0, 0, 1.8);
-      this.scene.add(sofa);
-    }
-    if (coffeeTableGltf) {
-      const ct = fitAndGround(
-        restyleFurniture(coffeeTableGltf.scene.clone(true), { metal: 0xc59b62 }),
-        0.44,
-        -4.15,
-        0,
-        2.85,
-        0.55
-      );
-      this.scene.add(ct);
-      if (booksGltf) {
-        this.scene.add(fitAndGround(restyleFurniture(booksGltf.scene.clone(true)), 0.15, -4.15, 0.44, 2.85, 0.4));
-      }
-    }
-    if (armchairGltf) {
-      const ac1 = fitAndGround(
-        restyleFurniture(armchairGltf.scene.clone(true), { fabric: 0x232c3d, metal: 0xc59b62 }),
-        0.80,
-        4.95,
-        0,
-        2.85,
-        0
-      );
-      ac1.lookAt(0, 0, 0.8);
-      this.scene.add(ac1);
-
-      const ac2 = fitAndGround(
-        restyleFurniture(armchairGltf.scene.clone(true), { fabric: 0x232c3d, metal: 0xc59b62 }),
-        0.80,
-        4.55,
-        0,
-        4.05,
-        0
-      );
-      ac2.lookAt(0, 0, 1.2);
-      this.scene.add(ac2);
-    }
-
-    // 6. Lush Indoor Potted Plants in Room Corners & Beside Command Wall
+    // 5. Five Large Green Potted Plants (left wall, beside bookcase, window, sofa — 050ce0a)
     if (plantTallGltf) {
-      const plantSpots = [
-        [-2.35, -4.95],
-        [2.35, -4.95],
-        [-6.35, 4.65],
-        [6.15, -4.75],
-        [6.15, 4.45],
-      ];
-      for (const [px, pz] of plantSpots) {
+      for (const [px, pz, h] of [
+        [-5.25, 1.85, 1.48],
+        [-0.78, -4.32, 1.32],
+        [2.42, -4.32, 1.45],
+        [5.22, -3.55, 1.52],
+        [5.18, 2.55, 1.38],
+      ]) {
         this.scene.add(
           fitAndGround(
-            restyleFurniture(plantTallGltf.scene.clone(true), { wood: 0x1c212b, plant: 0x275d40 }),
-            1.38,
+            restyleFurniture(plantTallGltf.scene.clone(true), { wood: 0x1a1f26, plant: 0x2a6644 }),
+            h,
             px,
             0,
             pz,
@@ -972,8 +677,11 @@ export class Office3D {
         );
       }
     }
+    if (plantSmallGltf) {
+      this.scene.add(fitAndGround(restyleFurniture(plantSmallGltf.scene.clone(true)), 0.22, -4.05, 0.61, -4.62, 0.4));
+    }
 
-    // 7. Mount 4 Seated Humanoid Avatars with Personality Body-Language Rig
+    // 6. Four Seated Humanoid Avatars with Personality Body-Language Rig
     if (xbotGltf) {
       for (const role of ["muse", "grok", "antigravity", "user"]) {
         let customGltf = null;
@@ -1025,9 +733,7 @@ export class Office3D {
     root.position.copy(seat.pos);
     root.lookAt(seat.look.x, 0, seat.look.z);
 
-    // 1.66m standing scale -> natural seated shoulder height ~0.95m at 0.75m walnut table
-    const fitted = fitAndGround(modelScene, 1.66, 0, 0, 0, 0);
-    root.add(fitted);
+    root.add(fitAndGround(modelScene, 1.66, 0, 0, 0, 0));
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.42, 0.52, 36),
@@ -1039,7 +745,7 @@ export class Office3D {
       })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.022;
+    ring.position.y = 0.025;
     root.add(ring);
 
     root.traverse((obj) => {
@@ -1068,13 +774,11 @@ export class Office3D {
       this.mixers.set(role, mixer);
     }
 
-    const rig = this._indexRigBones(modelScene);
-
     this.avatars[role] = {
       role,
       root,
       ring,
-      rig,
+      rig: this._indexRigBones(modelScene),
       idleAction,
       walkAction,
       sitFactor: 1.0,
@@ -1229,7 +933,6 @@ export class Office3D {
     const sf = av.sitFactor;
     if (sf <= 0.005) return;
 
-    // Blend Hips height smoothly between standing animation (~103cm) and seated chair cushion (~56.5cm)
     const standY = rig.hips.position.y;
     const standZ = rig.hips.position.z;
     rig.hips.position.y = standY * (1 - sf) + pose.hipsY * sf;
@@ -1272,7 +975,6 @@ export class Office3D {
       }
     }
 
-    // Subtle pulse on central roundtable speakerphone ring
     if (this.tableRingMat) {
       this.tableRingMat.emissiveIntensity = 1.35 + Math.sin(t * 4.2) * 0.45;
     }
@@ -1287,7 +989,6 @@ export class Office3D {
       const isWalking = dist > 0.06;
 
       if (isWalking) {
-        // Stand up smoothly & walk toward destination chair
         av.sitFactor = Math.max(0, av.sitFactor - dt * 5.0);
         if (av.walkAction && av.idleAction) {
           av.walkAction.setEffectiveWeight(1 - av.sitFactor);
@@ -1312,13 +1013,11 @@ export class Office3D {
       }
 
       this._applyProceduralSeatedRig(av, t, dt);
-
       av.ring.material.opacity = av.isSpeaking ? 0.42 + Math.sin(t * 3.4) * 0.2 : 0;
 
       const el = this.labelEls[role];
       if (!el) continue;
       proj.copy(av.root.position);
-      // Lower floating pin cleanly to match seated head height (~1.38m) vs standing (~1.82m)
       proj.y += 1.82 * (1 - av.sitFactor) + 1.38 * av.sitFactor;
       proj.project(this.camera);
       if (proj.z > 1) {
