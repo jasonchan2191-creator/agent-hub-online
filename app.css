@@ -207,6 +207,7 @@ body {
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
   transition: background-color 160ms var(--ease), color 160ms var(--ease);
 }
 
@@ -476,6 +477,10 @@ button:disabled {
   gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
+}
+
+.drawer-spacer {
+  flex: 1;
 }
 
 .drawer-body {

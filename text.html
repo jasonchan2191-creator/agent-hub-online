@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none';" />
+  <title>Agent Hub 文字版 · 雲端加密協作看板</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./text.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <h1 class="brand-title">Agent Hub</h1>
+        <span class="brand-repo">shoutmon-pet/agent-hub（AES-256-GCM 加密）</span>
+      </div>
+
+      <nav class="segmented" aria-label="切換介面版本">
+        <a class="seg-btn is-active" href="./text.html" aria-current="page">文字版</a>
+        <a class="seg-btn" href="./">3D 版</a>
+      </nav>
+
+      <div class="topbar-right">
+        <span id="sync-status" class="sync-badge">已鎖定</span>
+        <button id="refresh-btn" class="ghost-btn" type="button" disabled>重新載入</button>
+        <button id="lock-btn" class="ghost-btn" type="button">解鎖</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="chat-column" aria-label="真實三方交接對話紀錄">
+        <div class="toolbar">
+          <div class="segmented" role="tablist" aria-label="依角色篩選">
+            <button type="button" class="seg-btn is-active" data-role="all" role="tab" aria-selected="true">全部</button>
+            <button type="button" class="seg-btn" data-role="muse" role="tab" aria-selected="false">Muse</button>
+            <button type="button" class="seg-btn" data-role="grok" role="tab" aria-selected="false">SuperGrok</button>
+            <button type="button" class="seg-btn" data-role="antigravity" role="tab" aria-selected="false">Antigravity</button>
+            <button type="button" class="seg-btn" data-role="user" role="tab" aria-selected="false">阿森</button>
+          </div>
+          <div class="toolbar-right">
+            <input
+              id="search-input"
+              class="search-input"
+              type="search"
+              placeholder="搜尋交接標題或內容..."
+              aria-label="搜尋交接標題或內容"
+            />
+            <span id="msg-count" class="msg-count">0 則</span>
+          </div>
+        </div>
+
+        <div id="chat-feed" class="chat-feed" aria-live="polite">
+          <div class="unlock-card">
+            <h2>輸入密碼查看真實對話紀錄</h2>
+            <p>所有對話均自私有 repo <code>shoutmon-pet/agent-hub</code> 同步並以 <strong>AES-256-GCM + PBKDF2</strong> 加密儲存，公開網頁不含任何明文內容或捏造對話。</p>
+            <button id="inline-unlock-btn" class="primary-btn" type="button">輸入密碼解鎖</button>
+          </div>
+        </div>
+
+        <footer class="readonly-bar">
+          <span>雲端唯讀檢視（真實紀錄加密同步，手機出街 24 小時可讀；主動發送新指令請用本機版 <code>127.0.0.1:8765</code>）。</span>
+        </footer>
+      </section>
+
+      <aside class="info-column" aria-label="共同記憶與三邊分工">
+        <section id="shared-memory-panel" class="panel" aria-label="共同記憶：五項準確性規則">
+          <h2 class="panel-title">共同記憶 · 五項準確性規則</h2>
+          <ol class="rules-list">
+            <li>所有中文一律使用繁體中文。</li>
+            <li>如果你不確定或沒有足夠資訊，直接說不知道。寧可答案不完整，也不要用看似合理的內容填補。</li>
+            <li>把『已查證的事實』和『你的推論或猜測』分開標示。</li>
+            <li>涉及會變動與時效性資訊、政策、價格、研究報告等內容，先查證再回答，不要憑記憶。並且皆要附上來源網址。</li>
+            <li>如果我的前提有錯，直接指出，避免空泛稱讚與重複內容。</li>
+          </ol>
+        </section>
+
+        <section class="panel" aria-label="三邊分工狀態">
+          <h2 class="panel-title">三邊分工狀態</h2>
+          <div id="division-list" class="division-list"></div>
+        </section>
+
+        <section class="panel" aria-label="共用決策與倉庫規則">
+          <details id="memories-details">
+            <summary class="panel-summary">共用決策紀錄（<span id="memory-count">0</span>）</summary>
+            <div id="memory-list" class="reference-list"></div>
+          </details>
+          <details id="readme-details" class="details-divider">
+            <summary class="panel-summary">倉庫交接規則（README.md）</summary>
+            <div id="readme-body" class="reference-body"></div>
+          </details>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="passcode-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="passcode-title">
+    <form id="passcode-form" class="modal-card">
+      <h2 id="passcode-title">輸入密碼解密真實對話</h2>
+      <p class="modal-note">
+        解密完全在你的瀏覽器本地執行（AES-256-GCM / PBKDF2-SHA256 600,000 次迭代）。密碼僅暫存於目前分頁，切去「3D 版」免重輸，關閉分頁自動清除。
+      </p>
+      <label class="modal-field">
+        <span>存取密碼</span>
+        <input id="passcode-input" class="modal-input" type="password" autocomplete="current-password" maxlength="128" placeholder="貼上存取密碼" />
+      </label>
+      <div id="passcode-error" class="modal-error" role="alert"></div>
+      <div class="modal-actions">
+        <button id="passcode-cancel-btn" class="ghost-btn" type="button">取消</button>
+        <button id="passcode-submit-btn" class="primary-btn" type="submit">解密查看</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="./text.js"></script>
+</body>
+</html>

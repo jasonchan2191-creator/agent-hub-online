@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JALQJZ8dgZKc7Y0m+BZKKh3znCcK2/C0W2zeMHeIXqw='; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none';" />
   <title>Agent Hub 3D 深色圓桌預覽室</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,6 +39,11 @@
       </div>
 
       <div class="topbar-right">
+        <nav class="segmented" aria-label="切換介面版本">
+          <a class="seg-btn" href="./text.html">文字版</a>
+          <a class="seg-btn is-active" href="./" aria-current="page">3D 版</a>
+        </nav>
+        <button id="discussions-btn" class="ghost-btn" type="button">查看對話</button>
         <button id="custom-glb-btn" class="ghost-btn" type="button">換角色 3D</button>
       </div>
     </header>
@@ -55,16 +61,55 @@
       </ol>
     </section>
 
+    <aside id="discussion-drawer" class="drawer" aria-label="私密協作討論">
+      <div class="drawer-head">
+        <strong id="drawer-status">協作討論</strong>
+        <span class="drawer-spacer"></span>
+        <button id="drawer-refresh-btn" class="ghost-btn" type="button">重新整理</button>
+        <button id="drawer-lock-btn" class="ghost-btn" type="button">鎖定</button>
+        <button id="drawer-close-btn" class="icon-btn" type="button" aria-label="關閉討論抽屜">關閉</button>
+      </div>
+      <div class="drawer-filter" role="tablist" aria-label="篩選發言角色">
+        <button type="button" class="seg-btn is-active" data-role="all" role="tab" aria-selected="true">全部</button>
+        <button type="button" class="seg-btn" data-role="muse" role="tab" aria-selected="false">Muse</button>
+        <button type="button" class="seg-btn" data-role="grok" role="tab" aria-selected="false">SuperGrok</button>
+        <button type="button" class="seg-btn" data-role="antigravity" role="tab" aria-selected="false">Antigravity</button>
+        <button type="button" class="seg-btn" data-role="user" role="tab" aria-selected="false">阿森</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+
     <section class="bottom-hud" aria-label="狀態列">
       <div id="composer-feedback" class="composer-feedback" role="status" aria-live="polite"></div>
-      <div class="subtitle-bar">
-        <div class="subtitle-main">
-          <span class="role-bar role-antigravity" aria-hidden="true"></span>
-          <strong class="speaker-name">3D 公開展示版</strong>
-          <span class="speaker-summary">已停用 Fine-Grained Token 流程；即時讀寫私密交接簿請使用本機版（127.0.0.1:8765，免填 Token）。</span>
+      <div id="subtitle-bar" class="subtitle-bar">
+        <div id="subtitle-main" class="subtitle-main">
+          <span id="speaker-bar" class="role-bar role-antigravity" aria-hidden="true"></span>
+          <strong id="speaker-name" class="speaker-name">3D 公開展示版</strong>
+          <span id="speaker-summary" class="speaker-summary">私密交接已由密碼閘口保護，按右上角「查看對話」輸入密碼即可同步最新討論。</span>
         </div>
       </div>
     </section>
+
+    <div id="passcode-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="passcode-title">
+      <form id="passcode-form" class="modal-card">
+        <h2 id="passcode-title">輸入存取密碼</h2>
+        <p class="modal-note">
+          解密在你的瀏覽器本地執行（AES-256-GCM / PBKDF2-SHA256 600,000 次迭代）。密碼僅暫存於目前分頁，切去「文字版」免重輸，關閉分頁自動清除。
+        </p>
+        <label class="modal-field">
+          <span>存取密碼</span>
+          <input id="passcode-input" class="modal-input" type="password" autocomplete="current-password" maxlength="128" placeholder="貼上存取密碼" />
+        </label>
+        <div id="passcode-error" class="modal-error" role="alert"></div>
+        <div class="modal-actions">
+          <span></span>
+          <div class="modal-right">
+            <button id="passcode-cancel-btn" class="ghost-btn" type="button">取消</button>
+            <button id="passcode-submit-btn" class="primary-btn" type="submit">解鎖</button>
+          </div>
+        </div>
+      </form>
+    </div>
 
     <div id="glb-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="glb-title">
       <div class="modal-card">

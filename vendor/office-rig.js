@@ -256,3 +256,9 @@ export function computeSeatedPose({
     },
   };
 }
+
+const CUTAWAY_NODE_RE = /^(?:Ceiling_|CoveLED_|Downlight|Wall_Left$|Baseboard_Left$|Door_Left_)/;
+
+export function shouldHideRoomCutawayNode(name) {
+  return CUTAWAY_NODE_RE.test(String(name || ""));
+}

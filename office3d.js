@@ -8,6 +8,7 @@ import {
   classifyMessageMood,
   computeGazeYaw,
   computeSeatedPose,
+  shouldHideRoomCutawayNode,
 } from "./vendor/office-rig.js";
 
 const COLORS = {
@@ -556,6 +557,11 @@ export class Office3D {
     // 1. Mount procedural Blender 5.3 architectural meeting room shell (no rescale — exact 1:1 meters!)
     if (roomGltf) {
       roomGltf.scene.traverse((c) => {
+        if (shouldHideRoomCutawayNode(c.name)) {
+          c.visible = false;
+          c.castShadow = false;
+          return;
+        }
         if (c.isMesh) {
           c.castShadow = !c.name.includes("Floor") && !c.name.includes("Rug") && !c.name.includes("Ceiling");
           c.receiveShadow = true;
