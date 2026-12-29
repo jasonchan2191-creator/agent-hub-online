@@ -262,3 +262,9 @@ const CUTAWAY_NODE_RE = /^(?:Ceiling_|CoveLED_|Downlight|Wall_Left$|Baseboard_Le
 export function shouldHideRoomCutawayNode(name) {
   return CUTAWAY_NODE_RE.test(String(name || ""));
 }
+
+export function computeResponsiveFov(aspect) {
+  const a = Number(aspect) || 1;
+  if (a >= 0.85) return 44;
+  return Math.min(68, Math.round(44 + (0.85 - a) * 58));
+}

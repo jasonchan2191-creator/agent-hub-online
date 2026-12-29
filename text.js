@@ -2,7 +2,7 @@ import { fetchAndDecryptVault } from "./vault.js";
 import { buildGithubNewHandoffUrl } from "./hub-core.js";
 
 const VAULT_URL = "./data/hub.enc.json";
-const SESSION_KEY = "agent_hub_vault_key";
+const STORAGE_KEY = "agent_hub_vault_key_v1";
 const POLL_INTERVAL_MS = 30_000;
 
 const state = {
@@ -373,7 +373,8 @@ function lockVault() {
   state.lastVersionKey = "";
   state.expanded.clear();
   try {
-    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem("agent_hub_vault_key");
   } catch {
     // ignore storage errors
   }
@@ -410,7 +411,7 @@ async function loadVault(passphrase, { isPoll = false, scrollToBottom = false } 
     const versionKey = `${envelope.updatedAt || ""}:${envelope.count || 0}`;
     state.passphrase = passphrase;
     try {
-      sessionStorage.setItem(SESSION_KEY, passphrase);
+      localStorage.setItem(STORAGE_KEY, passphrase);
     } catch {
       // ignore storage errors
     }
@@ -581,12 +582,13 @@ els.micBtn.addEventListener("click", () => {
   recognition.start();
 });
 
-// Auto-unlock seamlessly within same browser tab if user already unlocked 3D view.
+// One-time device unlock: remember verified passphrase in localStorage until user clicks 鎖定.
 try {
-  const saved = sessionStorage.getItem(SESSION_KEY) || "";
+  const saved = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem("agent_hub_vault_key") || "";
   if (saved) {
     loadVault(saved, { isPoll: false, scrollToBottom: true }).catch(() => {
-      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem("agent_hub_vault_key");
       renderLockedState();
     });
   }

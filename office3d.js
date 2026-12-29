@@ -7,6 +7,7 @@ import {
   PERSONALITIES,
   classifyMessageMood,
   computeGazeYaw,
+  computeResponsiveFov,
   computeSeatedPose,
   shouldHideRoomCutawayNode,
 } from "./vendor/office-rig.js";
@@ -372,6 +373,11 @@ export class Office3D {
     this.controls.maxPolarAngle = Math.PI / 2.04;
     this.controls.minDistance = 2.0;
     this.controls.maxDistance = 12.5;
+    this.controls.rotateSpeed = 0.72;
+    this.controls.zoomSpeed = 0.9;
+    this.controls.panSpeed = 0.65;
+    this.controls.enablePan = true;
+    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     this.controls.target.copy(CAMERAS.roundtable.target);
 
     this.camGoalPos = null;
@@ -843,7 +849,9 @@ export class Office3D {
     if (!parent) return;
     const w = parent.clientWidth || window.innerWidth;
     const h = parent.clientHeight || window.innerHeight;
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.fov = computeResponsiveFov(aspect);
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
   }
@@ -966,8 +974,10 @@ export class Office3D {
         el.style.opacity = "0";
         el.style.pointerEvents = "none";
       } else {
-        const x = (proj.x * 0.5 + 0.5) * w;
-        const y = (-proj.y * 0.5 + 0.5) * h;
+        const rawX = (proj.x * 0.5 + 0.5) * w;
+        const rawY = (-proj.y * 0.5 + 0.5) * h;
+        const x = w < 640 ? Math.max(54, Math.min(w - 54, rawX)) : rawX;
+        const y = w < 640 ? Math.max(96, Math.min(h - 124, rawY)) : rawY;
         el.style.opacity = "1";
         el.style.pointerEvents = "auto";
         el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

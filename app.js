@@ -3,7 +3,7 @@ import { fetchAndDecryptVault } from "./vault.js";
 import { buildGithubNewHandoffUrl, compactDialogueLine } from "./hub-core.js";
 
 const VAULT_URL = "./data/hub.enc.json";
-const SESSION_KEY = "agent_hub_vault_key";
+const STORAGE_KEY = "agent_hub_vault_key_v1";
 const POLL_INTERVAL_MS = 30_000;
 const ALLOWED_ROLES = new Set(["muse", "grok", "antigravity", "user", "unknown"]);
 
@@ -25,6 +25,8 @@ const els = {
   canvas: document.getElementById("office-canvas"),
   labelLayer: document.getElementById("label-layer"),
   discussionsBtn: document.getElementById("discussions-btn"),
+  rulesBtn: document.getElementById("rules-btn"),
+  memoryPanel: document.getElementById("shared-memory-panel"),
   customGlbBtn: document.getElementById("custom-glb-btn"),
   feedback: document.getElementById("composer-feedback"),
   subtitleMain: document.getElementById("subtitle-main"),
@@ -184,14 +186,15 @@ function lockSession(noticeText = "") {
   lastMessages = [];
   lastVersionKey = "";
   try {
-    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem("agent_hub_vault_key");
   } catch {
     // ignore storage errors
   }
   clearElement(els.drawerBody);
   els.drawer.classList.remove("is-open");
   els.drawerStatus.textContent = "協作討論";
-  els.discussionsBtn.textContent = "查看對話";
+  els.discussionsBtn.textContent = "對話";
   updateSpeakerBar(DEFAULT_SPEAKER.role, DEFAULT_SPEAKER.name, DEFAULT_SPEAKER.summary);
   office3d.updateBoardStats(null);
   office3d.setActiveSpeaker("antigravity", "", "");
@@ -218,7 +221,7 @@ async function loadVaultDiscussions(passphrase, { isPoll = false, manual = false
     if (epoch !== sessionEpoch) return false;
     activePassphrase = passphrase;
     try {
-      sessionStorage.setItem(SESSION_KEY, passphrase);
+      localStorage.setItem(STORAGE_KEY, passphrase);
     } catch {
       // ignore storage errors
     }
@@ -228,7 +231,7 @@ async function loadVaultDiscussions(passphrase, { isPoll = false, manual = false
       ? new Date(envelope.updatedAt).toLocaleTimeString("zh-Hant", { hour: "2-digit", minute: "2-digit", hour12: false })
       : "";
     els.drawerStatus.textContent = `已同步 ${msgs.length} 則${syncTime ? ` · ${syncTime}` : ""}`;
-    els.discussionsBtn.textContent = "對話抽屜";
+    els.discussionsBtn.textContent = "對話";
     if (!isPoll || versionKey !== lastVersionKey) {
       lastVersionKey = versionKey;
       lastMessages = msgs;
@@ -418,6 +421,11 @@ document.querySelectorAll("[data-cam]").forEach((btn) => {
   });
 });
 
+els.rulesBtn?.addEventListener("click", () => {
+  const open = els.memoryPanel.classList.toggle("is-open");
+  els.rulesBtn.setAttribute("aria-expanded", String(open));
+});
+
 els.customGlbBtn.addEventListener("click", () => els.glbModal.classList.remove("is-hidden"));
 els.glbCloseBtn.addEventListener("click", () => els.glbModal.classList.add("is-hidden"));
 els.glbFileInput.addEventListener("change", async () => {
@@ -437,15 +445,14 @@ els.glbFileInput.addEventListener("change", async () => {
   }
 });
 
-// Auto-unlock seamlessly within the same tab if unlocked from text.html.
+// One-time device unlock: remember verified passphrase in localStorage until user clicks 鎖定.
 try {
-  const saved = sessionStorage.getItem(SESSION_KEY) || "";
+  const saved = localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem("agent_hub_vault_key") || "";
   if (saved) {
-    loadVaultDiscussions(saved, { isPoll: false, manual: false })
-      .then((ok) => {
-        if (ok) els.drawer.classList.add("is-open");
-      })
-      .catch(() => sessionStorage.removeItem(SESSION_KEY));
+    loadVaultDiscussions(saved, { isPoll: false, manual: false }).catch(() => {
+      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem("agent_hub_vault_key");
+    });
   }
 } catch {
   // ignore storage errors

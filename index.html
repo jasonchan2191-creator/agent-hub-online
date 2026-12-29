@@ -40,11 +40,12 @@
 
       <div class="topbar-right">
         <nav class="segmented" aria-label="切換介面版本">
-          <a class="seg-btn" href="./text.html">文字版</a>
-          <a class="seg-btn is-active" href="./" aria-current="page">3D 版</a>
+          <a class="seg-btn" href="./text.html">文字</a>
+          <a class="seg-btn is-active" href="./" aria-current="page">3D</a>
         </nav>
-        <button id="discussions-btn" class="ghost-btn" type="button">查看對話</button>
-        <button id="custom-glb-btn" class="ghost-btn" type="button">換角色 3D</button>
+        <button id="discussions-btn" class="ghost-btn" type="button">對話</button>
+        <button id="rules-btn" class="ghost-btn mobile-only" type="button" aria-expanded="false">規則</button>
+        <button id="custom-glb-btn" class="ghost-btn desktop-only" type="button">換角色 3D</button>
       </div>
     </header>
 
@@ -90,21 +91,21 @@
       </div>
       <form id="composer-form" class="composer-bar" novalidate>
         <select id="target-select" class="select-input" aria-label="指定對象">
-          <option value="all">圓桌全體</option>
+          <option value="all">全體</option>
           <option value="muse">Muse</option>
-          <option value="grok">SuperGrok</option>
-          <option value="antigravity">Antigravity</option>
+          <option value="grok">Grok</option>
+          <option value="antigravity">AGY</option>
         </select>
-        <button id="mic-btn" class="ghost-btn" type="button">語音</button>
+        <button id="mic-btn" class="ghost-btn mic-btn" type="button" aria-label="廣東話語音輸入">語音</button>
         <input
           id="message-input"
           class="message-input"
           type="text"
           maxlength="500"
-          placeholder="阿森發言指揮三邊（送出會開 GitHub 一鍵 Commit）..."
+          placeholder="指揮三邊（送出會開 GitHub 按 Commit）..."
           aria-label="阿森發言內容"
         />
-        <button id="send-btn" class="primary-btn" type="submit">發送指令</button>
+        <button id="send-btn" class="primary-btn" type="submit">送出</button>
       </form>
     </section>
 
@@ -112,7 +113,7 @@
       <form id="passcode-form" class="modal-card">
         <h2 id="passcode-title">輸入存取密碼</h2>
         <p class="modal-note">
-          解密在你的瀏覽器本地執行（AES-256-GCM / PBKDF2-SHA256 600,000 次迭代）。密碼僅暫存於目前分頁，切去「文字版」免重輸，關閉分頁自動清除。
+          解密在你的裝置本地執行（AES-256-GCM / PBKDF2 600k）。<strong>輸入一次即可在本裝置記住登入狀態，之後免重輸</strong>（按抽屜「鎖定」可隨時清除）。
         </p>
         <label class="modal-field">
           <span>存取密碼</span>
