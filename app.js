@@ -1,5 +1,6 @@
 import { Office3D } from "./office3d.js";
 import { fetchAndDecryptVault } from "./vault.js";
+import { buildGithubNewHandoffUrl, compactDialogueLine } from "./hub-core.js";
 
 const VAULT_URL = "./data/hub.enc.json";
 const SESSION_KEY = "agent_hub_vault_key";
@@ -8,8 +9,8 @@ const ALLOWED_ROLES = new Set(["muse", "grok", "antigravity", "user", "unknown"]
 
 const DEFAULT_SPEAKER = {
   role: "antigravity",
-  name: "3D 雲端加密版",
-  summary: "所有對話均為真實 AES-256-GCM 加密同步，按右上角「查看對話」輸入密碼即可觀看。",
+  name: "3D 雲端圓桌",
+  summary: "按右上角「查看對話」輸入密碼看簡短對話，或直接在下方發言指揮。",
 };
 
 // Clear any previously stored legacy token per policy
@@ -36,6 +37,11 @@ const els = {
   drawerRefreshBtn: document.getElementById("drawer-refresh-btn"),
   drawerLockBtn: document.getElementById("drawer-lock-btn"),
   drawerCloseBtn: document.getElementById("drawer-close-btn"),
+  composerForm: document.getElementById("composer-form"),
+  targetSelect: document.getElementById("target-select"),
+  micBtn: document.getElementById("mic-btn"),
+  messageInput: document.getElementById("message-input"),
+  sendBtn: document.getElementById("send-btn"),
   passcodeModal: document.getElementById("passcode-modal"),
   passcodeForm: document.getElementById("passcode-form"),
   passcodeInput: document.getElementById("passcode-input"),
@@ -56,18 +62,29 @@ let pollTimer = null;
 let roleFilter = "all";
 let lastMessages = [];
 let lastVersionKey = "";
-let expandedIds = new Set();
 let feedbackTimer = null;
 let loadingDiscussions = false;
+let recognition = null;
+let isRecording = false;
 
 function safeRole(role) {
   return ALLOWED_ROLES.has(role) ? role : "unknown";
 }
 
-function setFeedback(text, kind = "", ms = 3500) {
+function setFeedback(text, kind = "", ms = 3500, linkInfo = null) {
   if (feedbackTimer) clearTimeout(feedbackTimer);
   els.feedback.className = "composer-feedback" + (kind ? ` is-${kind}` : "");
-  els.feedback.textContent = text;
+  els.feedback.textContent = "";
+  if (text) els.feedback.appendChild(document.createTextNode(text));
+  if (linkInfo && isSafeGithubUrl(linkInfo.url)) {
+    els.feedback.appendChild(document.createTextNode(" "));
+    const a = document.createElement("a");
+    a.href = linkInfo.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = linkInfo.label;
+    els.feedback.appendChild(a);
+  }
   if (ms > 0) {
     feedbackTimer = setTimeout(() => {
       els.feedback.className = "composer-feedback";
@@ -113,7 +130,7 @@ function renderDrawerCards() {
   for (let i = filtered.length - 1; i >= 0; i--) {
     const msg = filtered[i];
     const role = safeRole(msg.senderRole);
-    const isOpen = expandedIds.has(msg.id);
+    const shortLine = compactDialogueLine(msg, 72) || "（無摘要）";
 
     const card = document.createElement("article");
     card.className = `drawer-card role-${role}`;
@@ -123,48 +140,26 @@ function renderDrawerCards() {
     const sender = document.createElement("span");
     sender.textContent = msg.senderLabel || msg.senderRaw || "協作紀錄";
     const time = document.createElement("span");
-    time.textContent = msg.timestampRaw || msg.filename || "";
+    time.textContent = msg.isDraft ? "草稿・待 GitHub Commit" : (msg.timestampRaw || "");
     meta.append(sender, time);
-
-    const heading = document.createElement("h3");
-    heading.textContent = msg.title || msg.filename || "無標題";
 
     const summary = document.createElement("p");
     summary.className = "drawer-summary";
-    summary.textContent = msg.summary || "（無摘要）";
+    summary.textContent = shortLine;
+    summary.addEventListener("click", () => {
+      updateSpeakerBar(role, sender.textContent, shortLine);
+      office3d.setActiveSpeaker(role, shortLine.slice(0, 18), shortLine);
+    });
 
-    card.append(meta, heading, summary);
+    card.append(meta, summary);
 
     const links = document.createElement("div");
     links.className = "drawer-links";
-
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.className = "ghost-btn";
-    toggleBtn.textContent = isOpen ? "收合全文" : "展開全文";
-    toggleBtn.addEventListener("click", () => {
-      if (expandedIds.has(msg.id)) expandedIds.delete(msg.id);
-      else expandedIds.add(msg.id);
-      renderDrawerCards();
-    });
-    links.appendChild(toggleBtn);
-
-    if (isSafeGithubUrl(msg.fileUrl)) {
-      const link = document.createElement("a");
-      link.href = msg.fileUrl;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "GitHub 原文";
-      links.appendChild(link);
-    }
+    const fullTextLink = document.createElement("a");
+    fullTextLink.href = "./text.html";
+    fullTextLink.textContent = "去文字版睇全文";
+    links.appendChild(fullTextLink);
     card.appendChild(links);
-
-    if (isOpen && msg.bodyMd) {
-      const pre = document.createElement("pre");
-      pre.className = "md-content";
-      pre.textContent = msg.bodyMd;
-      card.appendChild(pre);
-    }
 
     els.drawerBody.appendChild(card);
   }
@@ -188,7 +183,6 @@ function lockSession(noticeText = "") {
   loadingDiscussions = false;
   lastMessages = [];
   lastVersionKey = "";
-  expandedIds.clear();
   try {
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
@@ -244,9 +238,9 @@ async function loadVaultDiscussions(passphrase, { isPoll = false, manual = false
       if (latest) {
         const role = safeRole(latest.senderRole);
         const label = latest.senderLabel || latest.senderRaw || "協作紀錄";
-        const summary = latest.summary || latest.title || "";
-        updateSpeakerBar(role, label, summary);
-        office3d.setActiveSpeaker(role, latest.title || "最新交接", summary);
+        const shortLine = compactDialogueLine(latest, 68);
+        updateSpeakerBar(role, label, shortLine);
+        office3d.setActiveSpeaker(role, shortLine.slice(0, 18), shortLine);
       }
     }
     if (!pollTimer) {
@@ -335,6 +329,71 @@ els.drawerLockBtn.addEventListener("click", () => {
 });
 
 els.drawerCloseBtn.addEventListener("click", () => els.drawer.classList.remove("is-open"));
+
+els.composerForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = els.messageInput.value.trim();
+  if (!text) {
+    setFeedback("請先輸入或講出你要指揮的內容。", "error", 3000);
+    return;
+  }
+  const target = els.targetSelect.value || "all";
+  try {
+    const { url } = buildGithubNewHandoffUrl(text, target);
+    const shortLine = compactDialogueLine({ summary: text }, 68);
+    updateSpeakerBar("user", "阿森", shortLine);
+    office3d.setActiveSpeaker("user", "發號施令", shortLine);
+    if (activePassphrase) {
+      lastMessages.push({
+        id: `draft-${Date.now()}`,
+        senderRole: "user",
+        senderLabel: "阿森（你）",
+        summary: text,
+        isDraft: true,
+      });
+      renderDrawerCards();
+    }
+    els.messageInput.value = "";
+    window.open(url, "_blank", "noopener,noreferrer");
+    setFeedback("已預填 GitHub 交接頁，按 Commit 即完成送出：", "ok", 0, {
+      label: "點此開啟 GitHub 確認",
+      url,
+    });
+  } catch (err) {
+    setFeedback(err?.message || "無法建立指令連結。", "error", 5000);
+  }
+});
+
+els.micBtn.addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setFeedback("目前瀏覽器不支援廣東話語音輸入，請直接打字。", "error", 3500);
+    return;
+  }
+  if (isRecording && recognition) {
+    recognition.stop();
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = "zh-HK";
+  recognition.interimResults = false;
+  isRecording = true;
+  els.micBtn.classList.add("is-recording");
+  els.micBtn.textContent = "聆聽中…";
+  recognition.onresult = (ev) => {
+    const transcript = ev.results?.[0]?.[0]?.transcript || "";
+    if (transcript) {
+      els.messageInput.value = (els.messageInput.value ? `${els.messageInput.value} ` : "") + transcript;
+    }
+  };
+  recognition.onerror = () => setFeedback("語音辨識失敗，請再試一次。", "error", 3000);
+  recognition.onend = () => {
+    isRecording = false;
+    els.micBtn.classList.remove("is-recording");
+    els.micBtn.textContent = "語音";
+  };
+  recognition.start();
+});
 
 document.querySelectorAll("[data-role]").forEach((btn) => {
   btn.addEventListener("click", () => {

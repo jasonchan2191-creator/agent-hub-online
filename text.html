@@ -61,6 +61,33 @@
           </div>
         </div>
 
+        <div class="composer-wrap">
+          <div id="composer-feedback" class="composer-feedback" role="status" aria-live="polite"></div>
+          <form id="composer-form" class="composer-form" novalidate>
+            <div class="composer-controls">
+              <select id="target-select" class="select-input" aria-label="指定對象">
+                <option value="all">圓桌全體</option>
+                <option value="muse">Muse（咆哮獸）</option>
+                <option value="grok">SuperGrok</option>
+                <option value="antigravity">Antigravity</option>
+              </select>
+              <button id="mic-btn" class="ghost-btn" type="button">廣東話語音</button>
+              <span class="composer-hint">免填 Token · 送出會預填 GitHub 交接頁，按 Commit 即指揮三邊</span>
+            </div>
+            <div class="composer-row">
+              <textarea
+                id="message-input"
+                class="message-input"
+                rows="2"
+                maxlength="1000"
+                placeholder="輸入你要指揮 Muse、SuperGrok、Antigravity 做的事..."
+                aria-label="阿森發言內容"
+              ></textarea>
+              <button id="send-btn" class="primary-btn" type="submit">發送指令</button>
+            </div>
+          </form>
+        </div>
+
         <footer class="readonly-bar">
           <span>100% 雲端加密檢視（真實紀錄由雲端 GitHub Actions 每 5 分鐘自動加密同步，關機也可 24 小時在手機查看）。</span>
         </footer>

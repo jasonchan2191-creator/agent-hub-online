@@ -356,3 +356,31 @@ export async function publishUserHandoff({ repoSlug, token, message, target, tit
     commitUrl: res.commit?.html_url || "",
   };
 }
+
+export function compactDialogueLine(msg, maxLen = 72) {
+  const raw = String(msg?.summary || msg?.title || "");
+  const cleaned = stripInlineMd(
+    raw
+      .replace(/https?:\/\/[^\s)）】，。、；：！？]+/g, "")
+      .replace(/^[-*]\s+/, "")
+      .replace(/\s+/g, " ")
+  ).trim();
+  if (!cleaned) return "";
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
+}
+
+export function buildGithubNewHandoffUrl(
+  message,
+  target = "all",
+  title = "",
+  repoSlug = "shoutmon-pet/agent-hub",
+  now = new Date()
+) {
+  const { relPath, content } = buildUserHandoff(message, target, title, now);
+  const fileName = relPath.split("/").pop();
+  const url =
+    `https://github.com/${repoSlug}/new/main/handoffs` +
+    `?filename=${encodeURIComponent(fileName)}&value=${encodeURIComponent(content)}`;
+  return { relPath, content, url };
+}

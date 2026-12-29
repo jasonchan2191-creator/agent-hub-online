@@ -79,15 +79,33 @@
       <div id="drawer-body" class="drawer-body"></div>
     </aside>
 
-    <section class="bottom-hud" aria-label="狀態列">
+    <section class="bottom-hud" aria-label="狀態列與指揮輸入框">
       <div id="composer-feedback" class="composer-feedback" role="status" aria-live="polite"></div>
       <div id="subtitle-bar" class="subtitle-bar">
         <div id="subtitle-main" class="subtitle-main">
           <span id="speaker-bar" class="role-bar role-antigravity" aria-hidden="true"></span>
-          <strong id="speaker-name" class="speaker-name">3D 公開展示版</strong>
-          <span id="speaker-summary" class="speaker-summary">私密交接已由密碼閘口保護，按右上角「查看對話」輸入密碼即可同步最新討論。</span>
+          <strong id="speaker-name" class="speaker-name">3D 雲端圓桌</strong>
+          <span id="speaker-summary" class="speaker-summary">按右上角「查看對話」輸入密碼看簡短對話，或直接在下方發言指揮。</span>
         </div>
       </div>
+      <form id="composer-form" class="composer-bar" novalidate>
+        <select id="target-select" class="select-input" aria-label="指定對象">
+          <option value="all">圓桌全體</option>
+          <option value="muse">Muse</option>
+          <option value="grok">SuperGrok</option>
+          <option value="antigravity">Antigravity</option>
+        </select>
+        <button id="mic-btn" class="ghost-btn" type="button">語音</button>
+        <input
+          id="message-input"
+          class="message-input"
+          type="text"
+          maxlength="500"
+          placeholder="阿森發言指揮三邊（送出會開 GitHub 一鍵 Commit）..."
+          aria-label="阿森發言內容"
+        />
+        <button id="send-btn" class="primary-btn" type="submit">發送指令</button>
+      </form>
     </section>
 
     <div id="passcode-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="passcode-title">

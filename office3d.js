@@ -52,21 +52,14 @@ const SEATS = {
   user: seatAtAngle(82),          // front-center boss seat facing data wall
 };
 
-// Secondary department workstations tucked neatly away from reference sightline
-const DESK_SEATS = {
-  muse: { pos: new THREE.Vector3(-4.72, 0, -2.55), look: new THREE.Vector3(-5.55, 0.95, -2.55) },
-  grok: { pos: new THREE.Vector3(-2.85, 0, -3.55), look: new THREE.Vector3(-2.85, 0.95, -4.65) },
-  antigravity: { pos: new THREE.Vector3(4.25, 0, -2.85), look: new THREE.Vector3(5.35, 0.95, -2.85) },
-  user: seatAtAngle(82),
-};
-
 const CAMERAS = {
   // Default opening view aligned directly with Asen's 050ce0a reference meeting room image!
   roundtable: { pos: new THREE.Vector3(-4.15, 2.15, 4.45), target: new THREE.Vector3(0.25, 1.02, -0.65) },
   overview: { pos: new THREE.Vector3(-5.25, 2.85, 4.65), target: new THREE.Vector3(0.35, 1.05, -0.45) },
-  muse: { pos: new THREE.Vector3(-2.45, 1.95, -0.65), target: new THREE.Vector3(-4.95, 1.05, -2.55) },
-  grok: { pos: new THREE.Vector3(-0.65, 2.05, -1.35), target: new THREE.Vector3(-2.85, 1.45, -4.55) },
-  antigravity: { pos: new THREE.Vector3(1.85, 1.95, -0.95), target: new THREE.Vector3(4.65, 1.05, -2.85) },
+  // Individual cameras stay focused on each agent seated around the roundtable.
+  muse: { pos: new THREE.Vector3(-0.35, 1.55, 1.35), target: new THREE.Vector3(-2.80, 1.05, -0.03) },
+  grok: { pos: new THREE.Vector3(-1.15, 1.55, 1.65), target: new THREE.Vector3(-1.57, 1.05, -0.99) },
+  antigravity: { pos: new THREE.Vector3(-2.55, 1.55, 1.35), target: new THREE.Vector3(-0.12, 1.05, -0.41) },
 };
 
 function fitAndGround(obj, targetHeight, x = 0, y = 0, z = 0, rotY = 0) {
@@ -533,10 +526,6 @@ export class Office3D {
       xbotGltf,
       chairGltf,
       mugGltf,
-      deskGltf,
-      deskChairGltf,
-      screenGltf,
-      kbGltf,
       laptopGltf,
       plantTallGltf,
       plantSmallGltf,
@@ -545,10 +534,6 @@ export class Office3D {
       this._loadWithFallback("./models/hq/Xbot.glb", "./models/Xbot.glb"),
       this._loadWithFallback("./models/hq/SheenChair.glb", "./models/SheenChair.glb"),
       this._loadWithFallback("./models/hq/coffeeMug.glb", "./models/coffeeMug.glb"),
-      this._loadGLB("./models/furniture/desk.glb").catch(() => null),
-      this._loadGLB("./models/furniture/chairDesk.glb").catch(() => null),
-      this._loadGLB("./models/furniture/computerScreen.glb").catch(() => null),
-      this._loadGLB("./models/furniture/computerKeyboard.glb").catch(() => null),
       this._loadGLB("./models/furniture/laptop.glb").catch(() => null),
       this._loadGLB("./models/furniture/pottedPlant.glb").catch(() => null),
       this._loadGLB("./models/furniture/plantSmall1.glb").catch(() => null),
@@ -615,54 +600,7 @@ export class Office3D {
       this.scene.add(agyLap);
     }
 
-    // 4. Compact Secondary Agent Workstations (for individual Muse / Grok / Antigravity views)
-    if (deskGltf) {
-      const stations = [
-        { role: "muse", x: -5.42, z: -2.55, rotY: Math.PI / 2, chairPos: DESK_SEATS.muse.pos },
-        { role: "antigravity", x: 5.05, z: -2.85, rotY: -Math.PI / 2, chairPos: DESK_SEATS.antigravity.pos },
-      ];
-      for (const st of stations) {
-        const grp = new THREE.Group();
-        const desk = fitAndGround(
-          restyleFurniture(deskGltf.scene.clone(true), { wood: 0x2b1b13, metal: 0x151922 }),
-          0.75,
-          0,
-          0,
-          0,
-          0
-        );
-        desk.scale.x *= 1.15;
-        grp.add(desk);
-        if (screenGltf) {
-          grp.add(fitAndGround(restyleFurniture(screenGltf.scene.clone(true)), 0.42, -0.26, 0.75, -0.14, 0.14));
-          grp.add(fitAndGround(restyleFurniture(screenGltf.scene.clone(true)), 0.42, 0.26, 0.75, -0.14, -0.14));
-        }
-        if (kbGltf) grp.add(fitAndGround(restyleFurniture(kbGltf.scene.clone(true)), 0.036, 0, 0.75, 0.14, 0));
-        const strip = new THREE.Mesh(
-          new THREE.BoxGeometry(1.3, 0.022, 0.022),
-          new THREE.MeshStandardMaterial({ color: COLORS[st.role], emissive: COLORS[st.role], emissiveIntensity: 1.3 })
-        );
-        strip.position.set(0, 0.758, -0.32);
-        grp.add(strip);
-        grp.position.set(st.x, 0, st.z);
-        grp.rotation.y = st.rotY;
-        this.scene.add(grp);
-
-        if (deskChairGltf) {
-          const dc = fitAndGround(restyleFurniture(deskChairGltf.scene.clone(true)), 0.86, st.chairPos.x, 0, st.chairPos.z, 0);
-          dc.lookAt(st.x, 0, st.z);
-          this.scene.add(dc);
-        }
-      }
-      // SuperGrok command chair facing the 2x2 data wall
-      if (deskChairGltf) {
-        const gc = fitAndGround(restyleFurniture(deskChairGltf.scene.clone(true)), 0.86, DESK_SEATS.grok.pos.x, 0, DESK_SEATS.grok.pos.z, 0);
-        gc.lookAt(-2.85, 0, -4.65);
-        this.scene.add(gc);
-      }
-    }
-
-    // 5. Five Large Green Potted Plants (left wall, beside bookcase, window, sofa — 050ce0a)
+    // 4. Five Large Green Potted Plants (left wall, beside bookcase, window, sofa — 050ce0a)
     if (plantTallGltf) {
       for (const [px, pz, h] of [
         [-5.25, 1.85, 1.48],
@@ -853,10 +791,8 @@ export class Office3D {
     }
 
     for (const [role, av] of Object.entries(this.avatars)) {
-      const useRoundtable =
-        mode === "roundtable" || role === "user" || (mode === "overview" && role === this.activeSpeaker);
-      const seat = useRoundtable ? SEATS[role] : DESK_SEATS[role];
-      av.isAtDesk = !useRoundtable;
+      const seat = SEATS[role];
+      av.isAtDesk = false;
       av.targetPos.copy(seat.pos);
       av.lookTarget.copy(seat.look);
       if (immediate) {

@@ -1,4 +1,5 @@
 import { fetchAndDecryptVault } from "./vault.js";
+import { buildGithubNewHandoffUrl } from "./hub-core.js";
 
 const VAULT_URL = "./data/hub.enc.json";
 const SESSION_KEY = "agent_hub_vault_key";
@@ -24,6 +25,12 @@ const els = {
   searchInput: document.getElementById("search-input"),
   msgCount: document.getElementById("msg-count"),
   chatFeed: document.getElementById("chat-feed"),
+  feedback: document.getElementById("composer-feedback"),
+  composerForm: document.getElementById("composer-form"),
+  targetSelect: document.getElementById("target-select"),
+  micBtn: document.getElementById("mic-btn"),
+  messageInput: document.getElementById("message-input"),
+  sendBtn: document.getElementById("send-btn"),
   divisionList: document.getElementById("division-list"),
   memoryCount: document.getElementById("memory-count"),
   memoryList: document.getElementById("memory-list"),
@@ -488,6 +495,90 @@ document.querySelectorAll("[data-role]").forEach((btn) => {
 els.searchInput.addEventListener("input", () => {
   state.searchQuery = els.searchInput.value;
   renderFeed(false);
+});
+
+let feedbackTimer = null;
+function setFeedback(text, kind = "", ms = 0, linkInfo = null) {
+  if (feedbackTimer) clearTimeout(feedbackTimer);
+  els.feedback.className = "composer-feedback" + (kind ? ` is-${kind}` : "");
+  els.feedback.textContent = "";
+  if (text) els.feedback.appendChild(document.createTextNode(text));
+  if (linkInfo && linkInfo.url) {
+    els.feedback.appendChild(document.createTextNode(" "));
+    els.feedback.appendChild(makeExternalLink(linkInfo.label, linkInfo.url, { githubOnly: true }));
+  }
+  if (ms > 0) {
+    feedbackTimer = setTimeout(() => {
+      els.feedback.className = "composer-feedback";
+      els.feedback.textContent = "";
+    }, ms);
+  }
+}
+
+els.composerForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = els.messageInput.value.trim();
+  if (!text) {
+    setFeedback("請先輸入或講出你要指揮的內容。", "error", 3000);
+    return;
+  }
+  const target = els.targetSelect.value || "all";
+  try {
+    const { url } = buildGithubNewHandoffUrl(text, target);
+    if (state.hub?.messages) {
+      state.hub.messages.push({
+        id: `draft-${Date.now()}`,
+        senderRole: "user",
+        senderLabel: "阿森（你）",
+        timestampRaw: "草稿・待 GitHub Commit",
+        title: "阿森發送的新指令",
+        summary: text,
+        bodyMd: text,
+      });
+      renderFeed(true);
+    }
+    els.messageInput.value = "";
+    window.open(url, "_blank", "noopener,noreferrer");
+    setFeedback("已預填 GitHub 交接頁，按 Commit 即完成送出：", "ok", 0, {
+      label: "點此開啟 GitHub 確認",
+      url,
+    });
+  } catch (err) {
+    setFeedback(err?.message || "無法建立指令連結。", "error", 5000);
+  }
+});
+
+let recognition = null;
+let isRecording = false;
+els.micBtn.addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setFeedback("目前瀏覽器不支援廣東話語音輸入，請直接打字。", "error", 3500);
+    return;
+  }
+  if (isRecording && recognition) {
+    recognition.stop();
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = "zh-HK";
+  recognition.interimResults = false;
+  isRecording = true;
+  els.micBtn.classList.add("is-recording");
+  els.micBtn.textContent = "聆聽中…";
+  recognition.onresult = (ev) => {
+    const transcript = ev.results?.[0]?.[0]?.transcript || "";
+    if (transcript) {
+      els.messageInput.value = (els.messageInput.value ? `${els.messageInput.value} ` : "") + transcript;
+    }
+  };
+  recognition.onerror = () => setFeedback("語音辨識失敗，請再試一次。", "error", 3000);
+  recognition.onend = () => {
+    isRecording = false;
+    els.micBtn.classList.remove("is-recording");
+    els.micBtn.textContent = "廣東話語音";
+  };
+  recognition.start();
 });
 
 // Auto-unlock seamlessly within same browser tab if user already unlocked 3D view.
